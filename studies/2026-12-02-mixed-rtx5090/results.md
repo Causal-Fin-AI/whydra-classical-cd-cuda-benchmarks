@@ -1,18 +1,22 @@
 ## CUDA fit times on the paper’s mixed graphs
 
-**Worker checkpoint, 2 December 2026 at 15:00 UTC.** The coordinator was running in the “Whydra initial fits” phase. 70 of 150 scheduled initial full-graph attempts had finished. The runner accepted 45 outputs, recorded 15 failed fits and rejected 10 invalid graphs. The initial queue was processing Whydra RAI at 250 nodes (fit seed 0).
+**All six sizes measured. Initial phase complete.** At 16:27 UTC on 2 December, the 250-node Whydra RAI repeat with fit seed 0 was running under its three-hour limit. It started at 15:41:58 UTC, giving it until about 18:42 UTC (21:42 Istanbul time). Its first attempt reached the 30-minute limit. The benchmark skipped the remaining four initial repeats under the paper’s rule.
 
-The host rebooted at 14:46 UTC. The sweep resumed on the same RTX 5090 from the interrupted 100-node FCI fit, preserving the 37 finalized records from before the reboot.
+Of the 146 measured initial full-graph fits, 45 graphs passed the independent structural audit. Another 40 returned a timed graph that the audit rejected. The runner rejected 40 more graphs, 20 fits failed, and one timed out.
 
-Each column is a graph size. Values are median full-algorithm fit times in seconds on an Eighonet RTX 5090 with one host CPU worker. The medians include 45 timed, runner-accepted repeats across the table. At this checkpoint, 80 of 150 full-graph slots still have outstanding fits or eligible retries.
+At 500 nodes, Whydra PC took 1.575 s and FCI took 2.823 s. All five outputs for each failed the full-graph audit. For the PC skeleton stage, cuPC-S and Whydra returned identical edges in all 30 comparisons. cuPC-S was faster at every size.
+
+The downloadable checkpoint includes the per-fit receipts, graph audits, reference metrics and paired skeleton results. [Initial results archive](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/releases/tag/mixed-rtx5090-20261202)
+
+Each column is a graph size. Values are median full-algorithm fit times in seconds on an Eighonet RTX 5090 with one host CPU worker. The medians include 85 timed, runner-accepted repeats across the table. At this checkpoint, 5 of 150 full-graph slots still have outstanding fits or eligible retries.
 
 | Algorithm | Library | 10 | 50 | 100 | 150 | 250 | 500 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| PC | Andrey (hybrid) | — | — | — | — | — | — |
-| PC | Whydra CUDA | 0.7186? | 0.7454? | 0.753? | 0.7418? | 0.7599? | — |
-| FCI | Andrey (hybrid) | — | — | — | — | — | — |
-| FCI | Whydra CUDA | 0.7903? | 0.7641? | × | × | 2.863? | — |
-| RAI | Whydra CUDA | 1.322? | × | × | × | — | — |
+| PC | Andrey (hybrid) | **0.3572** | **0.3558** | × | × | × | × |
+| PC | Whydra CUDA | 0.7186 | 0.7454 | 0.753† | 0.7418† | 0.7599† | 1.575† |
+| FCI | Andrey (hybrid) | **0.3355** | **0.3741** | × | × | 3.924† | 2.93† |
+| FCI | Whydra CUDA | 0.7903 | 0.7641 | × | × | **2.863†** | **2.823†** |
+| RAI | Whydra CUDA | 1.322 | × | × | × | TMO‡ | × |
 
 **Bold** marks the fastest median where at least two implementations have timings for the same algorithm and size. **†** means a timed configuration returned at least one graph that failed the independent audit. **?** means an audit is unresolved. **‡** means more fits or retries are pending. **TMO** means all recorded outcomes timed out (measured or policy-inferred). **×** means fits ran without an accepted graph. **—** means no attempt or measurement is available.
 
@@ -20,7 +24,14 @@ Whydra runs CUDA search for PC, FCI and experimental RAI. Andrey 0.14.0 runs cor
 
 The seed-0 Whydra records report a directed cycle for 50-node RAI (an invalid CPDAG) and 100-node FCI (an invalid PAG).
 
-The paired cuPC-S and Whydra CUDA PC-stable skeleton comparison is pending.
+### PC-stable skeleton only
+
+Median seconds from loaded observations to the undirected graph in host memory, before edge orientation. cuPC-S supports conditioning through order 14. Parentheses here give successful repeats out of five when fewer than five contributed.
+
+| Library | 10 | 50 | 100 | 150 | 250 | 500 |
+| --- | --- | --- | --- | --- | --- | --- |
+| cuPC-S | 0.09543 | 0.101 | 0.1355 | 0.1332 | 0.1781 | 0.2085 |
+| Whydra CUDA | 0.3154 | 0.3314 | 0.3066 | 0.3288 | 0.3725 | 0.372 |
 
 <details>
 <summary>GPU graph validity, memory and accuracy</summary>
@@ -31,23 +42,52 @@ The denominator includes measured, non-timeout attempts from both GPU phases. An
 
 | Algorithm | Library | Audit passes / measured non-timeout attempts |
 | --- | --- | --- |
-| PC | Andrey (hybrid) | — |
-| PC | Whydra CUDA | 0 confirmed / 25 · 25 awaiting audit |
-| FCI | Andrey (hybrid) | — |
-| FCI | Whydra CUDA | 0 confirmed / 25 · 15 awaiting audit |
-| RAI | Whydra CUDA | 0 confirmed / 20 · 5 awaiting audit |
+| PC | Andrey (hybrid) | 33.3% (10/30) |
+| PC | Whydra CUDA | 33.3% (10/30) |
+| FCI | Andrey (hybrid) | 33.3% (10/30) |
+| FCI | Whydra CUDA | 33.3% (10/30) |
+| RAI | Whydra CUDA | 20.0% (5/25) |
 
 ### Peak memory (Table 4)
 
 Median peak memory in MiB for accepted graphs at 100 and 500 nodes. Counts in parentheses give measured repeats. Windows exposes process-tree RSS. PSS is unavailable, and WDDM can withhold per-process GPU memory.
 
-No peak-memory measurements are available in this snapshot.
+| Algorithm | Library | Nodes | PSS | RSS | GPU memory |
+| --- | --- | --- | --- | --- | --- |
+| PC | Andrey (hybrid) | 100 | — | — | — |
+| PC | Andrey (hybrid) | 500 | — | — | — |
+| PC | Whydra CUDA | 100 | — | 5088 (5) | — |
+| PC | Whydra CUDA | 500 | — | 5244 (5) | — |
+| FCI | Andrey (hybrid) | 100 | — | — | — |
+| FCI | Andrey (hybrid) | 500 | — | 1203 (5) | — |
+| FCI | Whydra CUDA | 100 | — | — | — |
+| FCI | Whydra CUDA | 500 | — | 5280 (5) | — |
+| RAI | Whydra CUDA | 100 | — | — | — |
+| RAI | Whydra CUDA | 500 | — | — | — |
 
 ### Graph quality
 
 Skeleton F1 measures adjacency accuracy. Endpoint SHD counts endpoint changes, and SIDWhydra measures intervention disagreement. Scores require an independently validated output and reference. Counts give available repeats.
 
-No independently validated quality scores are available in this snapshot.
+| Algorithm | Library | Nodes | Skeleton F1 | Endpoint SHD | SIDWhydra |
+| --- | --- | --- | --- | --- | --- |
+| PC | Andrey (hybrid) | 10 | 0.8333 (5) | 30 (5) | 66 (5) |
+| PC | Andrey (hybrid) | 50 | 0.8256 (5) | 92 (5) | 746 (5) |
+| PC | Whydra CUDA | 10 | 0.8333 (5) | 30 (5) | 66 (5) |
+| PC | Whydra CUDA | 50 | 0.8256 (5) | 90 (5) | 684 (5) |
+| PC | Whydra CUDA | 100 | — | — | — |
+| PC | Whydra CUDA | 150 | — | — | — |
+| PC | Whydra CUDA | 250 | — | — | — |
+| PC | Whydra CUDA | 500 | — | — | — |
+| FCI | Andrey (hybrid) | 10 | 0.8235 (5) | 28 (5) | 44 (5) |
+| FCI | Andrey (hybrid) | 50 | 0.8047 (5) | 110 (5) | 652 (5) |
+| FCI | Andrey (hybrid) | 250 | — | — | — |
+| FCI | Andrey (hybrid) | 500 | — | — | — |
+| FCI | Whydra CUDA | 10 | 0.8235 (5) | 28 (5) | 44 (5) |
+| FCI | Whydra CUDA | 50 | 0.8047 (5) | 110 (5) | 652 (5) |
+| FCI | Whydra CUDA | 250 | — | — | — |
+| FCI | Whydra CUDA | 500 | — | — | — |
+| RAI | Whydra CUDA | 10 | 0.7692 (5) | 37 (5) | 64 (5) |
 
 </details>
 
@@ -91,7 +131,7 @@ The Lotus CPU table reports the fastest median in seconds for each library, algo
 
 Each size uses one fixed mixed SCMGen graph (graph seed 0) and 10,000 observations. Fit seeds 0–4 repeat discovery on those same observations. The 10-, 50-, 100- and 500-node inputs come from the frozen reviewer release. The 150- and 250-node inputs were reconstructed twice from the original pinned recipe, with matching observation and ground-truth hashes. [Reviewer release](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/releases/tag/demo-cpu-review-v1) · [Lotus provenance](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/issues/7#issuecomment-7345041883) · [CUDA input release](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/releases/tag/mixed-paper-inputs-v1)
 
-Full fits use Fisher–Z at α = 0.05, unrestricted conditioning depth, single-threaded BLAS and a fresh process. Whydra v0.2.0 ran on native Windows with CUDA 12.8. Paper fits used logical CPU 2. Before the reboot, a background CPU-only R FCI pilot used logical CPU 0 on a separate physical core of the same host. The fit timer covers model construction, data transfer, search and synchronization. Worker startup and Whydra kernel loading occur before the timer. The initial limit is 30 minutes per fit. Eligible configurations receive a three-hour retry. A retry outcome supersedes the earlier one for the same fit seed. [CUDA benchmark](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks) · [Whydra source](https://github.com/sb-ai-lab/Whydra/tree/23e8ca00eb285bac531d515103ef453ba7ef9ce8)
+Full fits use Fisher–Z at α = 0.05, unrestricted conditioning depth, single-threaded BLAS and a fresh process. Whydra v0.2.0 ran on native Windows with CUDA 12.8. Paper fits used logical CPU 2. Before the host rebooted at 14:46 UTC, a background CPU-only R FCI pilot used logical CPU 0 on a separate physical core of the same host. The fit timer covers model construction, data transfer, search and synchronization. Worker startup and Whydra kernel loading occur before the timer. The initial limit is 30 minutes per fit. Eligible configurations receive a three-hour retry. A retry outcome supersedes the earlier one for the same fit seed. [CUDA benchmark](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks) · [Whydra source](https://github.com/sb-ai-lab/Whydra/tree/23e8ca00eb285bac531d515103ef453ba7ef9ce8)
 
 Frozen six-size input manifest SHA-256 `8f9245025e4a1e25494d928ad09ab7671289d6bcb29bd45af689b12135b24c62`.
 
