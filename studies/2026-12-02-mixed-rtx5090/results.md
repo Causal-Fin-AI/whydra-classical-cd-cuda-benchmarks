@@ -1,6 +1,6 @@
 ## CUDA fit times on the paper’s mixed graphs
 
-**Eighonet run started on 2 December 2026.** The worker verified all six input sizes. This checkpoint contains the first 37 completed full-graph attempts.
+**Eighonet run started on 2 December 2026.** The worker verified all six input sizes. The worker had finalized 37 full-graph attempts at 14:10 UTC. Subsequent Eighonet connection attempts timed out, so the remaining cells await a fresh worker checkpoint.
 
 Each column is a graph size. Values are median full-algorithm fit times in seconds on an Eighonet RTX 5090 with one host CPU worker. The medians include 30 timed, runner-accepted repeats across the table. At this checkpoint, 113 of 150 full-graph slots still have outstanding fits or eligible retries.
 
