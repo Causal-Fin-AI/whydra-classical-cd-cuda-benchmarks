@@ -1,6 +1,6 @@
-# Whydra classical CUDA benchmarks
+# Whydra classical CI benchmarks on CUDA
 
-Compare Whydra’s CUDA implementations of PC-stable, FCI-stable and experimental RAI against existing libraries on the five frozen SCMGen datasets from the current [classical benchmark study](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/tree/8932128f9155a799584cbf5709a716b81766e0ed). The first run used an NVIDIA GeForce RTX 5090 on native Windows through EighonetMCP.
+CI stands for conditional independence. This study compares Whydra’s CUDA implementations of PC-stable, FCI-stable and experimental RAI against existing libraries on the five frozen SCMGen datasets from the current [classical benchmark study](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/tree/8932128f9155a799584cbf5709a716b81766e0ed). The first run used an NVIDIA GeForce RTX 5090 on native Windows through EighonetMCP.
 
 ## Experiment
 
