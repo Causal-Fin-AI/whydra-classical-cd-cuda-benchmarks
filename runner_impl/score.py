@@ -12,6 +12,9 @@ from portable import DEFAULT_ROOT, acquire, benchmark_path, executable, read
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT)
+    parser.add_argument("--runs", type=Path, help="Override the run directory")
+    parser.add_argument("--data", type=Path, help="Override the dataset directory")
+    parser.add_argument("--output", type=Path, help="Override the metrics directory")
     parser.add_argument("--metrics", choices=["all", "structural"], default="all")
     args = parser.parse_args()
     root = args.root.resolve()
@@ -30,7 +33,7 @@ def main():
 
     def resources(record, directory):
         values = original_resources(record, directory)
-        if record["task"]["library"] == "whydra-cuda":
+        if record["task"]["library"] in {"whydra-cuda", "andrey-cuda"}:
             result = record.get("result", {})
             if result.get("status", "not_run") == "not_run":
                 return values
@@ -53,9 +56,10 @@ def main():
     checker = executable(root, read(root / "interpreters.json"), "tetrad")
     if checker and checker.is_file() and args.metrics == "all":
         options["pag_python"] = str(checker)
-    report = collect_metrics.collect([root / "results"], root / "datasets", root / "metrics",
+    destination = args.output or root / "metrics"
+    report = collect_metrics.collect([args.runs or root / "results"], args.data or root / "datasets", destination,
                                      options=options, bootstrap=collect_metrics.Bootstrap(samples=5000))
-    print(f"Scored {len(report['attempts'])} attempt rows in {root / 'metrics'}")
+    print(f"Scored {len(report['attempts'])} attempt rows in {destination}")
 
 
 if __name__ == "__main__":

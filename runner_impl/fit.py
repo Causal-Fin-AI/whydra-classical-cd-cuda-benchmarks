@@ -37,7 +37,11 @@ def execute(root, request):
     np.random.seed(request["seed"])
     started = time.time()
     with threadpool_limits(limits=1):
-        result = run(request)
+        if library == "andrey-cuda":
+            from andrey_cuda import run as andrey_cuda_run
+            result = andrey_cuda_run(request, run)
+        else:
+            result = run(request)
         result["threadpools"] = threadpool_info()
     result.update(status="ok", started_at_unix=started, finished_at_unix=time.time())
     if library == "whydra-cuda":

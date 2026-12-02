@@ -154,7 +154,7 @@ def supervise(command, folder, env, task, accelerator, cpu):
                     break
                 remaining = limits["timeout_seconds"] - (time.monotonic() - started)
                 if remaining <= 0:
-                    exit_status = {"status": "timeout", "error": "Per-fit 1,800-second deadline reached."}
+                    exit_status = {"status": "timeout", "error": f"Per-fit {limits['timeout_seconds']:,}-second deadline reached."}
                     break
                 try:
                     proc.wait(timeout=min(remaining, limits["sample_seconds"]))
@@ -181,12 +181,12 @@ def supervise(command, folder, env, task, accelerator, cpu):
     return result
 
 
-def launch_one(root, task, exepath, case, accelerator, cpu):
+def launch_one(root, task, exepath, case, accelerator, cpu, *, runs=None, data=None):
     from common import atomic_json, file_hash, inside
     from graphs import canonical_graph, graph_hash
-    folder = root / "results/settings" / task["id"]
+    folder = (runs or root / "results") / "settings" / task["id"]
     folder.mkdir(parents=True, exist_ok=True)
-    source = inside(root / "datasets", case["path"])
+    source = inside(data or root / "datasets", case["path"])
     request = dict(task, data_path=str(source / "data.npy"), data_csv_path=str(source / "data.csv"),
                    csv_header=True)
     atomic_json(folder / "request.json", request)
@@ -215,6 +215,8 @@ def launch_one(root, task, exepath, case, accelerator, cpu):
     receipts = {p.name: file_hash(p) for p in (HERE / "fit.py", HERE / "launch.py", HERE / "portable.py")}
     if task["library"] == "whydra-cuda":
         receipts["cuda_fit.py"] = file_hash(HERE / "cuda_fit.py")
+    elif task["library"] == "andrey-cuda":
+        receipts["andrey_cuda.py"] = file_hash(HERE / "andrey_cuda.py")
     prefix = root / "whydra"
     if task["library"].startswith("whydra-") and (prefix / ".git").exists() and shutil.which("git"):
         revision = subprocess.run(["git", "-C", str(prefix), "rev-parse", "HEAD"],

@@ -5,6 +5,7 @@ import ctypes
 import hashlib
 import json
 import os
+import random
 from pathlib import Path
 from statistics import NormalDist
 import subprocess
@@ -70,8 +71,15 @@ def run_whydra(data, nodes, library):
 
 def fit(args):
     data = np.load(args.dataset / 'data.npy', allow_pickle=False)
-    nodes = json.loads((args.dataset / 'recipe.json').read_text())['nodes']
-    assert data.shape == (10_000, 100) and len(nodes) == data.shape[1]
+    recipe = json.loads((args.dataset / 'recipe.json').read_text())
+    nodes = recipe['nodes']
+    if (data.shape != (recipe['spec']['rows'], len(nodes)) or len(nodes) < 2
+            or len(set(nodes)) != len(nodes) or not np.isfinite(data).all()):
+        raise ValueError(f'Input shape, node labels or finite values differ from the frozen recipe: {data.shape}')
+    if data.shape[0] <= DEPTH_LIMIT + 3:
+        raise ValueError('Insufficient observations for the cuPC Fisher-Z conditioning range')
+    random.seed(args.repeat_seed)
+    np.random.seed(args.repeat_seed)
     run = {'cupc': run_cupc, 'whydra': run_whydra}[args.worker]
     skeleton, seconds, details = run(data, nodes, args.library)
     if not np.array_equal(skeleton, skeleton.T) or np.any(skeleton.diagonal()):
@@ -102,6 +110,7 @@ def main():
     parser.add_argument('--dataset', type=Path, required=True)
     parser.add_argument('--library', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True, help='Directory unique to this case')
+    parser.add_argument('--repeat-seed', type=int, default=0)
     parser.add_argument('--worker', choices=['cupc', 'whydra'])
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -112,7 +121,7 @@ def main():
     env = dict(os.environ, OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', MKL_NUM_THREADS='1')
     for worker in ('cupc', 'whydra'):
         cmd = [sys.executable, __file__, '--dataset', str(args.dataset), '--library', str(args.library),
-               '--output', str(args.output), '--worker', worker]
+               '--output', str(args.output), '--repeat-seed', str(args.repeat_seed), '--worker', worker]
         with (args.output / f'{worker}.log').open('w') as stream:
             try:
                 proc = subprocess.run(cmd, stdout=stream, stderr=subprocess.STDOUT, env=env, timeout=1800)
@@ -126,12 +135,15 @@ def main():
     score(records, args.dataset)
     result = {'dataset': args.dataset.name, 'data_sha256': hashlib.sha256((args.dataset/'data.npy').read_bytes()).hexdigest(),
               'records': records, 'scope': 'PC skeleton from already loaded observations to host matrix, fresh process; zero warmups',
-              'alpha': 0.05, 'ci': 'Fisher-Z'}
+              'repeat_seed': args.repeat_seed, 'alpha': 0.05, 'ci': 'Fisher-Z'}
     if all(row['status'] == 'ok' for row in records.values()):
         a, b = [{frozenset(edge) for edge in row['edges']} for row in records.values()]
         result['skeleton_symmetric_difference'] = len(a ^ b)
         result['cupc_seconds_over_whydra_seconds'] = records['cupc']['seconds'] / records['whydra']['seconds']
-    (args.output / 'comparison.json').write_text(json.dumps(result, indent=2, allow_nan=False))
+    receipt = args.output / 'comparison.json'
+    temporary = receipt.with_suffix('.tmp')
+    temporary.write_text(json.dumps(result, indent=2, allow_nan=False))
+    temporary.replace(receipt)
 
 
 if __name__ == '__main__':

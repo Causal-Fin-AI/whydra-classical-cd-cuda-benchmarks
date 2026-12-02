@@ -33,7 +33,7 @@ JAVA_SHA = "888995f738298e22c34c3e4bf72230573360e4b63a19455ec76c0bf59235a972"
 JAVA_RECEIPT = "https://api.azul.com/metadata/v1/zulu/packages/b74183d9-e32f-4ba4-a923-9420a32566bd"
 TORCH = "2.11.0+cu128"
 PEERS = ("causal-learn", "andrey", "gcastle", "pgmpy", "tetrad")
-STAGES = ("cuda", "whydra", "cupc", "metrics", "java", *PEERS, "r")
+STAGES = ("cuda", "whydra", "cupc", "metrics", "java", *PEERS, "andrey-cuda", "r")
 
 
 def save(path, value):
@@ -263,14 +263,14 @@ def prepare(args):
             build_env = compiler_environment(cuda, args.arch, args.jobs)
         if stages.intersection({"java", "tetrad"}):
             java = java_runtime(root, cache, receipts)
-        for name in ("whydra", "metrics", *PEERS):
+        for name in ("whydra", "metrics", *PEERS, "andrey-cuda"):
             if name not in stages:
                 continue
-            inherited = args.inherit_torch and name in {"whydra", "gcastle"}
+            inherited = args.inherit_torch and name in {"whydra", "gcastle", "andrey-cuda"}
             python = environment(root, name, inherited)
-            if name in {"whydra", "gcastle"}:
+            if name in {"whydra", "gcastle", "andrey-cuda"}:
                 install_torch(python, env, inherited)
-            install_pins(python, name, env_dir, env)
+            install_pins(python, "andrey" if name == "andrey-cuda" else name, env_dir, env)
             if name in {"whydra", "metrics"}:
                 pip(python, env, "install", "--no-build-isolation", str(metrics))
             if name == "whydra":

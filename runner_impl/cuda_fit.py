@@ -77,9 +77,11 @@ def execute(request, data, nodes, parameters):
         native, measurement = timed(fit)
     peak = torch.cuda.max_memory_allocated(device)
     gpu_tests = counts.get("gpu_tests" if algorithm == "RAI" else "skeleton_gpu_search_tests")
-    if not gpu_tests or peak <= allocated_before:
+    if gpu_tests is None or peak <= allocated_before or (gpu_tests == 0 and algorithm != "RAI"):
         raise RuntimeError(f"No CUDA search work observed for {algorithm}: counts={counts}, "
                            f"allocated_before={allocated_before}, peak={peak}")
+    # Small RAI graphs can send every CI test through the learner's CPU replay.
+    backend = "cuda" if gpu_tests else "cuda_initialized_cpu_ci"
 
     kind = "pag" if algorithm == "FCI" else "cpdag"
     save_native_matrix(request, native.graph, nodes, measurement,
@@ -91,7 +93,7 @@ def execute(request, data, nodes, parameters):
         "details": {
             "version": __version__, "implementation": IMPLEMENTATIONS[algorithm],
             "resolved_options": options, "native_backend": "Whydra CUDA",
-            "execution": {"actual_backend": "cuda", "scope": "verified CUDA search",
+            "execution": {"actual_backend": backend, "scope": "observed Whydra CUDA learner dispatch",
                           "configured_n_jobs": 1, "cuda_search_counts": counts},
             "host_dispatch": metadata.get("execution"), "requested_jobs": 1,
             "seed": request.get("seed"), "parameters": parameters, "warmups": 0,

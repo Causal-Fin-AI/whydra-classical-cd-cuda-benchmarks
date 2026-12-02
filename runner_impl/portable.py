@@ -61,6 +61,6 @@ def fit_environment(root, library, cpu_index):
                WHYDRA_STUDY_CPU=str(cpu_index) if cpu_index is not None else "")
     if library.startswith("whydra-"):
         env["PYTHONPATH"] = str(root / "whydra")
-    if library != "whydra-cuda":
+    if library not in {"whydra-cuda", "andrey-cuda"}:
         env["CUDA_VISIBLE_DEVICES"] = ""
     return env

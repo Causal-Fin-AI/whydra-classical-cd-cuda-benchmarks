@@ -17,9 +17,11 @@ class WorkerEnvironmentTests(unittest.TestCase):
                     env = fit_environment(Path("study"), library, 0)
                     self.assertEqual(env["PROCESSOR_ARCHITECTURE"], "AMD64")
 
-    def test_gpu_allocation_only_reaches_cuda_comparator(self):
+    def test_gpu_allocation_is_visible_to_both_cuda_workers(self):
         with patch.dict(os.environ, {"CUDA_VISIBLE_DEVICES": "1"}, clear=True):
             self.assertEqual(fit_environment(Path("study"), "whydra-cuda", 0)["CUDA_VISIBLE_DEVICES"], "1")
+            self.assertEqual(fit_environment(Path("study"), "andrey-cuda", 0)["CUDA_VISIBLE_DEVICES"], "1")
+            self.assertEqual(fit_environment(Path("study"), "andrey", 0)["CUDA_VISIBLE_DEVICES"], "")
             self.assertEqual(fit_environment(Path("study"), "gcastle", 0)["CUDA_VISIBLE_DEVICES"], "")
 
 
