@@ -36,3 +36,11 @@ __pycache__/
 /.prepare_windows.lock
 /whydra-inputs.zip
 /snapshots/
+/.stage_inputs.lock
+/.paper-coordinator.lock
+/mixed-paper-inputs/
+/mixed-paper-inputs.zip
+/mixed-paper-supplement.zip
+/whydra-seed0-mixed-inputs.tar.gz
+/supplemental/
+/paper-sweep/

@@ -1,64 +1,69 @@
-# Whydra classical CI benchmarks on CUDA
+# Whydra CUDA benchmarks for classical causal discovery
 
-CI stands for conditional independence. This study compares Whydra’s CUDA implementations of PC-stable, FCI-stable and experimental RAI against existing libraries on the five frozen SCMGen datasets from the current [classical benchmark study](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/tree/8932128f9155a799584cbf5709a716b81766e0ed). The first run used an NVIDIA GeForce RTX 5090 on native Windows through EighonetMCP.
+This repository runs PC-stable, FCI-stable and experimental RAI on the **six mixed SCMGen graphs used for the Lotus paper tables**. The CUDA study measures one NVIDIA RTX 5090 on native Windows, with one host CPU worker per fit. Each graph has 10, 50, 100, 150, 250 or 500 variables and 10,000 observations. The graph seed is always 0. Fit seeds 0–4 repeat discovery on the same observations. [Original paper tables and selection rules](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/issues/7#issuecomment-7257306550)
 
-## Experiment
-
-Each layered graph has 100 observed variables and 10,000 rows. The graph seeds are 0–4. Every full fit uses the reference Fisher–Z settings (α = 0.05, unrestricted conditioning depth), repeat seed 0, one worker, single-threaded BLAS and a 30-minute process deadline. Each fit runs in a fresh process. The full-graph plan contains 80 fits.
-
-| Algorithm | Whydra | External full-graph references |
+| Comparison | Algorithms and output | Work measured |
 | --- | --- | --- |
-| PC-stable | CUDA and CPU | causal-learn, pgmpy, gCastle, Andrey, Tetrad, pcalg and bnlearn (R) |
-| FCI-stable | CUDA and CPU | causal-learn, Tetrad and pcalg |
-| RAI | CUDA and CPU | The classical study has no external RAI reference |
+| Whydra v0.2.0 CUDA | PC and RAI return CPDAGs. FCI returns a PAG. | One complete search, including data copy, model construction and CUDA synchronization. The worker verifies CUDA search counters. |
+| Andrey 0.14.0 CUDA | PC and FCI return full graphs. | Correlation runs on the GPU. Fisher–Z conditional-independence tests run on the CPU. The worker verifies the CUDA correlation dispatch. |
+| Whydra CUDA and cuPC-S | Two PC-stable undirected skeletons per pair. | From loaded observations to the host skeleton. cuPC-S supports conditioning through order 14. The paired table reports timings, adjacency scores and edge agreement. |
 
-The full-graph references use their CPU implementations. A separate GPU-to-GPU experiment compares the PC skeleton stage of Whydra and cuPC-S on all five inputs. It records both graphs, timing, eight adjacency metrics, edge differences and whether cuPC reached its maximum supported conditioning order of 14. cuPC-S produces an undirected skeleton. Its timing excludes the orientation work measured in full PC fits. [Historical CUDA study](https://github.com/Causal-Fin-AI/Whydra/blob/muxas/cuda_dev_bench/bench_results_scmgen/final_report.md) · [cuPC source and license](baseline_impl/cupc/README.md)
+Full-graph fits use Fisher–Z at α = 0.05, unrestricted conditioning depth, single-threaded BLAS and a fresh process. Whydra initializes CUDA and loads kernels before its fit timer. The end-to-end clock includes process startup. The Lotus CPU study used Linux containers, Whydra 0.1.0 and several worker counts. Its fastest CPU setting can vary by algorithm and size. [Lotus environment and CPU results](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/issues/7#issuecomment-7257306550) · [Whydra CUDA source](https://github.com/sb-ai-lab/Whydra/tree/23e8ca00eb285bac531d515103ef453ba7ef9ce8) · [cuPC-S source](baseline_impl/cupc/README.md)
 
-## Stage the frozen inputs
+## Stage the paper inputs
 
-On a workstation with Python 3.11+ and GitHub CLI access to the private benchmark, release and metrics repositories, run these commands from this checkout.
+The 10-, 50-, 100- and 500-node cases come from the frozen reviewer release. The 150- and 250-node cases were reconstructed using the original pinned generator and SCMGen recipe. Both reconstructions were generated twice, with matching observation, CPDAG and PAG hashes. The CUDA input manifest pins these exact files. [Lotus input provenance](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/issues/7#issuecomment-7345041883) · [Original mixed-graph release](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/releases/tag/demo-cpu-review-v1) · [Six-size input manifest](setup/paper-input-manifest.json)
+
+On a workstation with Python 3.11+ and GitHub CLI access to the private study repositories, run these commands from this checkout. The first bundle contains the pinned discovery and scoring sources and the layered pilot data required by setup. The second contains the paper inputs. [CUDA input release and checksum](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/releases/tag/mixed-paper-inputs-v1)
 
 ```sh
 python setup/stage_inputs.py bundle --output inputs.zip --cache download-cache
+gh release download mixed-paper-inputs-v1 --repo Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks --pattern mixed-paper-inputs.zip
 ```
 
-Copy the checkout and `inputs.zip` to the Windows worker. From the worker’s checkout root run the following command. The installer verifies the source archives, the frozen manifest and each dataset file. The same bundle can be reused on another worker. [Source revisions and archive hashes](setup/stage_inputs.py)
+Copy the checkout and both ZIPs to the worker. From the worker's checkout root, install the bundles. Installation verifies every dataset and truth file, including the CSV twins rebuilt from float64 observations. The same paper bundle works offline. The staging CLI also supports generation from the original archives. [Staging and replay commands](setup/stage_paper_inputs.py)
 
 ```powershell
 python setup/stage_inputs.py install --bundle inputs.zip --root .
+python setup/stage_paper_inputs.py install --bundle mixed-paper-inputs.zip --output mixed-paper-inputs
 ```
 
-## Prepare and launch on Windows
+## Run the six-size CUDA study
 
-Use native 64-bit CPython 3.11, Visual Studio 2022 Build Tools with x64 C++ support, and an NVIDIA driver compatible with CUDA 12.8. The observed Eighonet configuration used Python 3.11.17, PyTorch 2.11.0+cu128, CUDA Toolkit 12.8.1 (nvcc 12.8.93), MSVC 14.44 and compute capability 12.0. The setup downloads a workspace-local CUDA toolkit, Java 21 and R 4.5.2, builds the Whydra and cuPC extensions, and configures the reference environments.
+Use native 64-bit CPython 3.11, Visual Studio 2022 Build Tools with x64 C++ support, and an NVIDIA driver compatible with CUDA 12.8. The Eighonet setup used Python 3.11.17, PyTorch 2.11.0+cu128, CUDA Toolkit 12.8.1, MSVC 14.44 and compute capability 12.0. The preparer installs workspace-local toolchains, builds Whydra and cuPC-S, and records the environments in `interpreters.json` and `setup-receipts/`. [Setup script](setup/prepare_windows.py) · [Eighonet toolchain and binary hashes](studies/2026-12-02-eighonet/setup.json)
+
+```powershell
+python setup/prepare_windows.py --root . --only whydra cupc metrics tetrad andrey-cuda
+.\venvs\whydra\Scripts\python.exe -u run_paper.py
+python paper_tables.py --study paper-sweep --output paper-sweep/tables.md
+```
+
+A matching CUDA-enabled PyTorch installation in an Eighonet kernel can be reused with `--inherit-torch`. On a prepared workspace, the notebook can launch the paper study and inspect its progress. Run the same coordinator command to resume. Use `run_paper.py --wait-for-layered` to queue behind an active layered pilot, or `run_paper.py --whydra-only` for the Whydra full-graph portion. [Eighonet notebook](eighonet.ipynb) · [Paper coordinator](run_paper.py)
+
+The initial plan has 150 full-graph slots (five implementation/algorithm pairs × six datasets × five fit seeds) and 30 paired skeleton comparisons. Each full fit has a 30-minute deadline. A configuration that records a timeout becomes eligible for the three-hour retry series. Within a phase, a seed-0 timeout skips the remaining seeds of the configuration. The retry policy can infer a timeout from an earlier measured one at the same or smaller size and records its source. [Sweep and retry policy](run_size_sweep.py)
+
+## Read the paper tables
+
+`paper-sweep/queue-status.json` records the active phase. The `results/` and `retries/` subdirectories contain per-fit records, process traces, graph hashes and policy outcomes. `metrics/` and `retry-metrics/` contain the classical collector's CSV and JSON outputs. The `skeleton/` directory holds each paired skeleton comparison. Render the Markdown tables again after a scoring checkpoint to include new results. [Table renderer](paper_tables.py)
+
+- **Table 2, fastest median fit.** For each algorithm, library and size, the median includes runner-accepted graph outputs with a recorded fit time. A three-hour outcome supersedes the corresponding initial outcome. The shortest configuration median wins, with smaller worker counts breaking ties. Parentheses show the requested worker count, which is 1 for the CUDA fits. A dagger (†) flags an independently rejected graph among the selected repeats, ? an unresolved audit and ‡ a provisional cell. TMO includes measured and policy-inferred timeouts, × means fits ran without an accepted graph, and — indicates no attempt or measurement.
+- **Table 3, structural validity.** The denominator is all measured, non-timeout full-graph attempts from the initial and retry phases of this mixed-graph study. The numerator is runner-accepted outputs that passed the independent audit. The original Lotus table also pooled earlier layered CPU attempts.
+- **Table 4, peak memory.** The 100- and 500-node columns summarize measured process-tree PSS, RSS and process-attributable GPU memory for the selected setting. Native Windows supplies RSS. Linux PSS is unavailable on Windows, and the WDDM driver may withhold process-level GPU memory. Whydra and Andrey also log their PyTorch allocator peaks in the fit record.
+
+The scorer uses the classical 27-row metric specification, including skeleton and endpoint errors, ancestry, scalar SID, runtime, memory and reliability. Quality summaries report coverage for eligible audited outputs and their validated references. The skeleton-only rows use adjacency metrics. [Metric definitions and audit rules](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/blob/8932128f9155a799584cbf5709a716b81766e0ed/benchmarking/synthetic/README.md#interpret-collected-metrics) · [Metrics v0.3.0 source](https://github.com/Causal-Fin-AI/whydra-benchmark-metrics/tree/33b0cedae10ad0df168f867ac66d68d7a4f25108)
+
+## Earlier five-graph layered pilot
+
+The pilot uses five distinct 100-variable layered SCMGen graphs (graph seeds 0–4), each with 10,000 observations. The fit seed is 0. Its 80 full-graph fits compare Whydra CPU and CUDA with the classical CPU references. PC references are causal-learn, pgmpy, gCastle, Andrey, Tetrad, pcalg and bnlearn (R). FCI references are causal-learn, Tetrad and pcalg. Whydra supplies the RAI comparison. A separate pair runs Whydra and cuPC-S skeleton discovery on each graph. [Classical layered study](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/tree/8932128f9155a799584cbf5709a716b81766e0ed/benchmarking/synthetic/cluster_layered) · [Historical CUDA study](https://github.com/Causal-Fin-AI/Whydra/blob/muxas/cuda_dev_bench/bench_results_scmgen/final_report.md)
+
+Install `inputs.zip` using the first installation command above. Prepare the full set of reference environments, including R 4.5.2, then use the pilot driver.
 
 ```powershell
 python setup/prepare_windows.py --root .
 .\venvs\whydra\Scripts\python.exe -u run_study.py
+python snapshot_report.py .
 ```
 
-For an Eighonet Jupyter kernel that already has the matching PyTorch installation, run setup with the kernel’s Python and add `--inherit-torch`. An initialized workspace can launch and inspect the queue through [the Eighonet notebook](eighonet.ipynb). The supervisor reads `interpreters.json`, so moving the workspace requires preparing its environments again. Setup records build and package information in `setup-receipts/`.
+The driver runs the seed-0 pilot first, then the five paired skeleton comparisons and the remaining full-graph fits. It refreshes the full metrics before the long pcalg FCI phase and after the last fit. Calling the driver again resumes the same run. After an environment repair, use `run_study.py --retry-libraries tetrad --retry-skeletons` to replay the named reference's failures and incomplete skeleton pairs. Previous attempts are archived in the run directory.
 
-The driver runs the seed-0 pilot first, then the five paired skeleton comparisons and the remaining full-graph fits. It refreshes the full metrics before the long pcalg FCI phase and after the last fit. Calling the driver again resumes the same run. After an environment repair, for example, use `run_study.py --retry-libraries tetrad --retry-skeletons` to replay the named reference’s failures and incomplete skeleton pairs. Previous attempts are archived in the run directory.
-
-## Read the results
-
-| File | Contents |
-| --- | --- |
-| `queue-status.json`, `results/progress.json` | Active phase, setting, completion counts and worker status |
-| `results/settings/<setting>/record.json` | Resolved options, native backend evidence, graph hash, resource samples, failures and timings |
-| `results/skeleton/<case>/comparison.json` | Paired Whydra and cuPC-S skeleton outputs, runtime, edge agreement and quality |
-| `metrics/metrics.csv`, `metrics/metrics.json` | Classical quality and resource metrics, graph audits, coverage and reasons for missing scores |
-| `metrics/scaling.csv` | Eligible worker-count comparisons. The CUDA study fixes worker count at one. |
-
-Run `python snapshot_report.py .` to summarize the latest collection. The report lists successful returns and audited graph counts separately. The classical collector and metrics v0.3.0 cover the reference specification’s 27 rows, including scalar SID for CPDAGs and PAGs. Whydra CUDA fit time includes model construction, data copy, discovery and GPU synchronization. CUDA context initialization and kernel preload precede the fit timer. End-to-end time includes process startup. Whydra also records search counters and allocator peaks. Windows supplies RSS, and WDDM may withhold process-level GPU memory. The collector records availability per measure. [Classical metric definitions and validity rules](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/blob/8932128f9155a799584cbf5709a716b81766e0ed/benchmarking/synthetic/README.md#interpret-collected-metrics)
-
-For a reproducibility check, inspect the frozen seed-0 causal-learn FCI row for `ancestry_errors`. The reference value is **163**, which the Eighonet run reproduced. CPU timings here use the same Windows host as Whydra CUDA. The classical publication used Linux containers and also measured CPU worker-count scaling. [Observed Eighonet environment and binary hashes](studies/2026-12-02-eighonet/setup.json)
-
-## Pinned sources
-
-- [Whydra v0.2.0](https://github.com/sb-ai-lab/Whydra/tree/23e8ca00eb285bac531d515103ef453ba7ef9ce8)
-- [Classical runner and frozen study recipe](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/tree/8932128f9155a799584cbf5709a716b81766e0ed/benchmarking/synthetic/cluster_layered)
-- [Classical frozen datasets release](https://github.com/Causal-Fin-AI/whydra-classical-benchmarks/releases/tag/classical-cpu-2026-11)
-- [Whydra benchmark metrics v0.3.0](https://github.com/Causal-Fin-AI/whydra-benchmark-metrics/tree/33b0cedae10ad0df168f867ac66d68d7a4f25108)
-- [cuPC-S source](https://github.com/LIS-Laboratory/cupc/tree/8ed927c72e45fc20cc9f3956dcfa2d6ffa200316)
+The layered queue writes `queue-status.json`, `results/progress.json`, the full-graph receipts under `results/settings/`, skeleton comparisons under `results/skeleton/` and scores under `metrics/`. The Eighonet layered seed-0 causal-learn FCI fit reproduced the reference value of **163 ancestry errors**. [Frozen layered dataset release](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/releases/tag/classical-cpu-2026-11)

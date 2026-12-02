@@ -27,6 +27,7 @@ def run_cupc(data, nodes, library):
     solver.argtypes = [real_array, integer, integer_array, real_array, integer, integer, real_array, integer_array]
     solver.restype = None
     t0 = time.perf_counter()
+    cpu_start = time.process_time()
     corr = np.ascontiguousarray(np.corrcoef(data, rowvar=False), dtype=np.float64)
     thresholds = NormalDist().inv_cdf(0.975) / np.sqrt(n - 3.0 - np.arange(DEPTH_LIMIT + 1))
     graph = np.empty((p, p), dtype=np.int32)
@@ -34,11 +35,14 @@ def run_cupc(data, nodes, library):
     sepsets = np.empty((p, p, DEPTH_LIMIT), dtype=np.int32)
     p_value, depth, limit = ctypes.c_int(p), ctypes.c_int(), ctypes.c_int(DEPTH_LIMIT)
     solver(corr, ctypes.byref(p_value), graph, thresholds, ctypes.byref(depth), ctypes.byref(limit), pmax, sepsets)
+    cpu_seconds = time.process_time() - cpu_start
     elapsed = time.perf_counter() - t0  # cuPC returns after synchronous device-to-host copies.
     if not np.isin(graph, (0, 1)).all():
         raise ValueError('cuPC returned a non-binary adjacency matrix')
     return graph.astype(bool), elapsed, {'source': CUPC_COMMIT, 'conditioning_cap': DEPTH_LIMIT,
-                                        'returned_level': depth.value, 'reached_cap': depth.value >= DEPTH_LIMIT}
+                                        'returned_level': depth.value, 'reached_cap': depth.value >= DEPTH_LIMIT,
+                                        'fit_cpu_seconds': cpu_seconds,
+                                        'fit_cpu_percent_of_one_core': 100 * cpu_seconds / elapsed}
 
 
 def run_whydra(data, nodes, library):
@@ -49,6 +53,7 @@ def run_whydra(data, nodes, library):
     from whydra.algorithms.standalone.skeleton import SkeletonDiscovery
 
     t0 = time.perf_counter()
+    cpu_start = time.process_time()
     cg = CausalGraph(data.shape[1], nodes, device='cuda')
     cg.set_ind_test(CIT(data, method='fisherz'))
     discovery = SkeletonDiscovery(cg, alpha=0.05, stable=True, n_jobs=1, device='cuda')
@@ -60,13 +65,15 @@ def run_whydra(data, nodes, library):
     discovery._epilogue_from_device(device_graph, hits)
     skeleton = cg.G.graph != 0
     torch.cuda.synchronize()
+    cpu_seconds = time.process_time() - cpu_start
     elapsed = time.perf_counter() - t0
     tests = getattr(run_skeleton, 'last_n_tests', None)
     depth = getattr(run_skeleton, 'last_depth', None)
     if not device_graph.is_cuda or not tests or tests <= 0 or depth is None:
         raise RuntimeError(f'Missing evidence of a CUDA skeleton search: tests={tests}, depth={depth}')
     return skeleton, elapsed, {'device': str(device_graph.device), 'conditioning_cap': None,
-                               'gpu_tests': int(tests), 'last_depth': int(depth)}
+                               'gpu_tests': int(tests), 'last_depth': int(depth), 'fit_cpu_seconds': cpu_seconds,
+                               'fit_cpu_percent_of_one_core': 100 * cpu_seconds / elapsed}
 
 
 def fit(args):

@@ -1,5 +1,6 @@
 """Launch the single-worker classical comparison on the frozen five-graph study."""
 import argparse
+from contextlib import closing
 from collections import Counter
 import csv
 import gzip
@@ -106,25 +107,37 @@ def terminate(proc):
     proc.wait(timeout=30)
 
 
-def snapshot(parent, writer, accelerator):
+def snapshot(parent, writer, accelerator, accounting):
     """Write simultaneous tree samples in the format consumed by resource_metrics."""
     now = time.time()
     rss = 0
     pids = []
     for proc in descendants(parent):
+        created, user, system = accounting.observe(proc)
+        memory = None
         try:
-            memory = proc.memory_info() if os.name == "nt" else proc.memory_full_info()
+            if os.name != "nt":
+                try:
+                    memory = proc.memory_full_info()
+                except psutil.AccessDenied:
+                    pass
+            if memory is None:
+                memory = proc.memory_info()
         except (psutil.NoSuchProcess, psutil.AccessDenied):
-            continue
+            if created is None:
+                continue
         pids.append(proc.pid)
-        rss += memory.rss
-        writer.writerow((now, proc.pid, getattr(memory, "pss", None), memory.rss))
+        measured_rss = getattr(memory, "rss", None)
+        if measured_rss is not None:
+            rss += measured_rss
+        writer.writerow((now, proc.pid, getattr(memory, "pss", None), measured_rss, created, user, system))
     return rss, accelerator.usage(pids) if accelerator else None
 
 
 def supervise(command, folder, env, task, accelerator, cpu):
     """End the isolated process tree at the requested time or sampled RSS cap."""
     from common import atomic_json
+    from cpu_accounting import TreeCPU
     started = time.monotonic()
     peak = None
     samples = 0
@@ -132,10 +145,11 @@ def supervise(command, folder, env, task, accelerator, cpu):
     process_wall = None
     cpu_used = None
     exit_status = None
-    with (folder / "worker.log").open("w", encoding="utf-8") as log, gzip.open(
+    interval = min(0.5, limits["sample_seconds"])
+    with closing(TreeCPU()) as accounting, (folder / "worker.log").open("w", encoding="utf-8") as log, gzip.open(
             folder / "processes.csv.gz", "wt", newline="") as trace:
         writer = csv.writer(trace)
-        writer.writerow(("unix_time", "pid", "pss_bytes", "rss_bytes"))
+        writer.writerow(("unix_time", "pid", "pss_bytes", "rss_bytes", "created_at", "user_cpu_seconds", "system_cpu_seconds"))
         proc = subprocess.Popen(command, cwd=folder, env=env, stdout=log, stderr=subprocess.STDOUT,
                                 start_new_session=os.name != "nt")
         try:
@@ -145,7 +159,8 @@ def supervise(command, folder, env, task, accelerator, cpu):
                 parent.cpu_affinity([cpu])
                 cpu_used = parent.cpu_affinity()
             while proc.poll() is None:
-                rss, mib = snapshot(parent, writer, accelerator)
+                cycle_start = time.monotonic()
+                rss, mib = snapshot(parent, writer, accelerator, accounting)
                 samples += 1
                 if mib is not None:
                     peak = mib if peak is None else max(peak, mib)
@@ -157,12 +172,13 @@ def supervise(command, folder, env, task, accelerator, cpu):
                     exit_status = {"status": "timeout", "error": f"Per-fit {limits['timeout_seconds']:,}-second deadline reached."}
                     break
                 try:
-                    proc.wait(timeout=min(remaining, limits["sample_seconds"]))
+                    proc.wait(timeout=max(0.0, min(remaining, interval - (time.monotonic() - cycle_start))))
                 except subprocess.TimeoutExpired:
                     pass
         finally:
             terminate(proc)
         process_wall = time.monotonic() - started
+        resources = accounting.finish(proc, process_wall)
     if exit_status:
         result = exit_status
     elif proc.returncode == 0 and (folder / "result.json").is_file():
@@ -172,7 +188,10 @@ def supervise(command, folder, env, task, accelerator, cpu):
     result["returncode"] = proc.returncode
     result["wall_seconds"] = process_wall
     result["cpu_set"] = cpu_used
-    result["resources"] = {"samples": samples}
+    result["resources"] = {**resources, "samples": samples, "sample_interval_seconds": interval}
+    if os.name == "nt":
+        result["resources"]["pss_availability"] = {"status": "missing_input",
+            "reason": "Windows process snapshots supply RSS without proportional set size (PSS)."}
     if accelerator:
         result["resources"]["peak_accelerator_mib"] = {
             "value": peak, "status": "ok" if peak is not None else "missing_input",
@@ -217,6 +236,7 @@ def launch_one(root, task, exepath, case, accelerator, cpu, *, runs=None, data=N
         receipts["cuda_fit.py"] = file_hash(HERE / "cuda_fit.py")
     elif task["library"] == "andrey-cuda":
         receipts["andrey_cuda.py"] = file_hash(HERE / "andrey_cuda.py")
+    receipts["cpu_accounting.py"] = file_hash(HERE / "cpu_accounting.py")
     prefix = root / "whydra"
     if task["library"].startswith("whydra-") and (prefix / ".git").exists() and shutil.which("git"):
         revision = subprocess.run(["git", "-C", str(prefix), "rev-parse", "HEAD"],
