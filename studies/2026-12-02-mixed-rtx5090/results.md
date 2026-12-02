@@ -1,37 +1,22 @@
-## CUDA fit times on the paper’s mixed graphs
+## CUDA timings on the paper’s mixed graphs
 
-**All six sizes measured. Initial phase complete.** At 16:27 UTC on 2 December, the 250-node Whydra RAI repeat with fit seed 0 was running under its three-hour limit. It started at 15:41:58 UTC, giving it until about 18:42 UTC (21:42 Istanbul time). Its first attempt reached the 30-minute limit. The benchmark skipped the remaining four initial repeats under the paper’s rule.
+Median seconds across five repeats on the Eighonet RTX 5090. Each column gives the number of nodes. Andrey uses CUDA for correlation and the CPU for Fisher–Z tests. The PC skeleton rows time undirected skeleton discovery through the host result, before orientation.
 
-Of the 146 measured initial full-graph fits, 45 graphs passed the independent structural audit. Another 40 returned a timed graph that the audit rejected. The runner rejected 40 more graphs, 20 fits failed, and one timed out.
-
-At 500 nodes, Whydra PC took 1.575 s and FCI took 2.823 s. All five outputs for each failed the full-graph audit. For the PC skeleton stage, cuPC-S and Whydra returned identical edges in all 30 comparisons. cuPC-S was faster at every size.
-
-The downloadable checkpoint includes the per-fit receipts, graph audits, reference metrics and paired skeleton results. [Initial results archive](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/releases/tag/mixed-rtx5090-20261202)
-
-Each column is a graph size. Values are median full-algorithm fit times in seconds on an Eighonet RTX 5090 with one host CPU worker. The medians include 85 timed, runner-accepted repeats across the table. At this checkpoint, 5 of 150 full-graph slots still have outstanding fits or eligible retries.
-
-| Algorithm | Library | 10 | 50 | 100 | 150 | 250 | 500 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| PC | Andrey (hybrid) | **0.3572** | **0.3558** | × | × | × | × |
+| Algorithm / stage | Library | 10 | 50 | 100 | 150 | 250 | 500 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| PC | Andrey (hybrid) | 0.3572 | 0.3558 | 0.4294<sup>++</sup> | 0.5439<sup>++</sup> | 0.8506<sup>++</sup> | 2.393<sup>++</sup> |
 | PC | Whydra CUDA | 0.7186 | 0.7454 | 0.753† | 0.7418† | 0.7599† | 1.575† |
-| FCI | Andrey (hybrid) | **0.3355** | **0.3741** | × | × | 3.924† | 2.93† |
-| FCI | Whydra CUDA | 0.7903 | 0.7641 | × | × | **2.863†** | **2.823†** |
-| RAI | Whydra CUDA | 1.322 | × | × | × | TMO‡ | × |
+| FCI | Andrey (hybrid) | 0.3355 | 0.3741 | 0.7505<sup>++</sup> | 0.8374<sup>++</sup> | 3.924† | 2.93† |
+| FCI | Whydra CUDA | 0.7903 | 0.7641 | 1.006<sup>++</sup> | 0.9229<sup>++</sup> | 2.863† | 2.823† |
+| RAI | Whydra CUDA | 1.322 | 5.281<sup>++</sup> (wall) | 4.844<sup>++</sup> (wall) | 5.329<sup>++</sup> (wall) | 10,800 (TMO) | 10.42<sup>++</sup> (wall) |
+| PC skeleton | cuPC-S | 0.09543 | 0.101 | 0.1355 | 0.1332 | 0.1781 | 0.2085 |
+| PC skeleton | Whydra CUDA | 0.3154 | 0.3314 | 0.3066 | 0.3288 | 0.3725 | 0.372 |
 
-**Bold** marks the fastest median where at least two implementations have timings for the same algorithm and size. **†** means a timed configuration returned at least one graph that failed the independent audit. **?** means an audit is unresolved. **‡** means more fits or retries are pending. **TMO** means all recorded outcomes timed out (measured or policy-inferred). **×** means fits ran without an accepted graph. **—** means no attempt or measurement is available.
+- **<sup>++</sup>** means every repeat hit a directed cycle. PC and FCI values use the recorded fit clock. The RAI cells marked **(wall)** give worker elapsed time including startup and validation, because RAI raised an exception before recording its fit time.
+- **†** means the runner recorded a completed fit, and the independent audit rejected the graph.
+- **TMO** gives the time limit. Whydra RAI at 250 nodes reached 1,800 s initially and 10,800 s on retry. The first-repeat timeout skipped the four remaining repeats in each phase.
 
-Whydra runs CUDA search for PC, FCI and experimental RAI. Andrey 0.14.0 runs correlation on the GPU and Fisher–Z search on the CPU.
-
-The seed-0 Whydra records report a directed cycle for 50-node RAI (an invalid CPDAG) and 100-node FCI (an invalid PAG).
-
-### PC-stable skeleton only
-
-Median seconds from loaded observations to the undirected graph in host memory, before edge orientation. cuPC-S supports conditioning through order 14. Parentheses here give successful repeats out of five when fewer than five contributed.
-
-| Library | 10 | 50 | 100 | 150 | 250 | 500 |
-| --- | --- | --- | --- | --- | --- | --- |
-| cuPC-S | 0.09543 | 0.101 | 0.1355 | 0.1332 | 0.1781 | 0.2085 |
-| Whydra CUDA | 0.3154 | 0.3314 | 0.3066 | 0.3288 | 0.3725 | 0.372 |
+The benchmark finished on 2 December 2026. The 146 initial full-graph attempts yielded 45 audit passes, 40 graph outputs rejected by the independent audit, 40 outputs rejected by the runner, 20 fit errors, and one timeout. The only retry also timed out. All 30 paired PC skeletons matched edge for edge. [Final per-fit records and metrics](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/releases/tag/mixed-rtx5090-20261202)
 
 <details>
 <summary>GPU graph validity, memory and accuracy</summary>
@@ -94,7 +79,7 @@ Skeleton F1 measures adjacency accuracy. Endpoint SHD counts endpoint changes, a
 <details>
 <summary>Published Lotus CPU results for all algorithms</summary>
 
-The Lotus CPU table reports the fastest median in seconds for each library, algorithm and size. Parentheses give the selected worker count. Bold marks the fastest library for that algorithm and size. Lotus used two AMD EPYC 7763 CPUs, 128 physical cores, 256 logical CPUs, Linux containers and Whydra 0.1.0. Hardware, operating system, Whydra version and worker count differ from the GPU study. [Published Table 2 and CPU Tables 3–4](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/issues/7#issuecomment-7257306550)
+The Lotus CPU table reports the fastest median in seconds for each library, algorithm and size. Parentheses give the selected worker count. Bold marks the fastest library for that algorithm and size. × indicates no runner-accepted graph. † indicates an independent audit rejection. TMO indicates a timeout. Lotus used two AMD EPYC 7763 CPUs, 128 physical cores, 256 logical CPUs, Linux containers and Whydra 0.1.0. Hardware, operating system, Whydra version and worker count differ from the GPU study. [Published Table 2 and CPU Tables 3–4](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/issues/7#issuecomment-7257306550)
 
 | Algorithm | Library | 10 | 50 | 100 | 150 | 250 | 500 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
