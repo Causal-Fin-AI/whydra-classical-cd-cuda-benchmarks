@@ -1,13 +1,14 @@
 import json
 from pathlib import Path
 import tempfile
+import threading
 from types import SimpleNamespace
 import sys
 import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "runner_impl"))
-from gpu_isolation import Gate, guarded, new_readings
+from gpu_isolation import BoundedProbe, Gate, continuity_error, guarded, new_readings
 
 
 def gpu(board=0, owned=0, external=0):
@@ -15,6 +16,25 @@ def gpu(board=0, owned=0, external=0):
 
 
 class GPUGateTests(unittest.TestCase):
+    def test_driver_timeout_preserves_admission_deadline(self):
+        release = threading.Event()
+        probe = BoundedProbe()
+        with patch("gpu_isolation.DRIVER_TIMEOUT_SECONDS", 0.02):
+            try:
+                with self.assertRaises(TimeoutError):
+                    probe.call(release.wait)
+                with self.assertRaisesRegex(TimeoutError, "previous"):
+                    probe.call(lambda: None)
+            finally:
+                release.set()
+                probe.thread.join(timeout=1)
+        self.assertEqual(probe.call(lambda: 3), 3)
+
+    def test_rejects_missing_intervals_and_nonparallel_wall_clock(self):
+        self.assertIsNone(continuity_error((105.3,25.3), (104,24)))
+        self.assertIsNotNone(continuity_error((115.3,35.3), (104,24)))
+        self.assertIsNotNone(continuity_error((106.5,24.5), (104,24)))
+        self.assertIsNotNone(continuity_error((103,25), (104,24)))
     def test_driver_samples_are_recent_deduplicated_and_checked_independently_per_pid(self):
         def row(pid, stamp, sm):
             return SimpleNamespace(pid=pid, timeStamp=stamp, smUtil=sm)

@@ -1,9 +1,11 @@
 """Admit CUDA measurements only after observing an idle device and checking external GPU work."""
 from collections import Counter
+import hashlib
 import json
 import os
 from pathlib import Path
 import subprocess
+import threading
 import time
 
 import psutil
@@ -14,6 +16,47 @@ POST_SAMPLES = 3
 EXTERNAL_LIMIT = 25
 EXTERNAL_SPIKE = 70
 UNATTRIBUTED_LIMIT = 60
+MAX_HEARTBEAT_SECONDS = 6.0
+DRIVER_TIMEOUT_SECONDS = 2.0
+DETECTOR_VERSION = 2
+
+
+class BoundedProbe:
+    """Keep the caller's deadline live even if the driver blocks its native thread."""
+    def __init__(self):
+        self.thread = None
+
+    def call(self, operation):
+        if self.thread is not None and self.thread.is_alive():
+            raise TimeoutError("A previous telemetry request is still in the driver")
+        result = []
+        def capture():
+            try:
+                result.append((True, operation()))
+            except Exception as error:
+                result.append((False, error))
+        self.thread = threading.Thread(target=capture, daemon=True)
+        self.thread.start()
+        self.thread.join(timeout=DRIVER_TIMEOUT_SECONDS)
+        if self.thread.is_alive():
+            raise TimeoutError("NVIDIA driver sample exceeded its acquisition deadline")
+        valid, value = result[0]
+        if not valid:
+            raise value
+        return value
+
+
+def continuity_error(current, previous):
+    """Both clocks must progress and cover the preceding interval."""
+    if previous is None:
+        return None
+    wall = current[0]-previous[0]
+    steady = current[1]-previous[1]
+    if max(wall, steady) > MAX_HEARTBEAT_SECONDS or min(wall, steady) < 0:
+        return "Unobserved interval or clock reversal in GPU telemetry"
+    if abs(wall-steady) > 1:
+        return "UTC and monotonic GPU telemetry clocks disagree"
+    return None
 
 
 def append(path, record):
@@ -66,6 +109,9 @@ class Gate:
     def __init__(self, path, key, trial):
         self.log, self.key, self.trial = path, key, trial
         self.board = None
+        self.board_probe = BoundedProbe()
+        self.memory_probe = BoundedProbe()
+        self.previous_clocks = None
         self.owned = set()
         self.reason = None
         self.last_sample = 0.0
@@ -73,16 +119,39 @@ class Gate:
         self.counts = Counter()
 
     def sample(self, phase):
-        try:
+        started = (time.time(), time.monotonic())
+        owned = frozenset(self.owned)
+        def poll():
             if self.board is None:
                 self.board = Board()
-            row = self.board.sample(self.owned)
+            return self.board.sample(owned)
+        try:
+            row = self.board_probe.call(poll)
         except Exception as error:
             row = {"utc":time.time(), "error":type(error).__name__ + ": " + str(error)}
+        stopped = (time.time(), time.monotonic())
+        gap = continuity_error(started, self.previous_clocks) or continuity_error(stopped,started)
+        if gap:
+            row["error"] = gap
+            if phase != "pre":
+                self.reason = self.reason or gap
+        if max(stopped[0]-started[0], stopped[1]-started[1]) > DRIVER_TIMEOUT_SECONDS + 0.25:
+            row["error"] = "Sampling thread returned after the acquisition deadline"
+            if phase != "pre":
+                self.reason = self.reason or row["error"]
+        row.update(sample_started_utc=started[0], sample_started_monotonic=started[1],
+                   sample_ended_utc=stopped[0], sample_ended_monotonic=stopped[1])
+        self.previous_clocks = started
         self.counts[phase] += 1
         append(self.log, {**row, "phase":phase})
         self.last_sample = time.monotonic()
         return row
+
+    def gpu_memory(self, fn):
+        try:
+            return self.memory_probe.call(fn)
+        except Exception:
+            return None  # The separate, mandatory SM monitor governs timing admission.
 
     def wait(self):
         consecutive = 0
@@ -158,8 +227,10 @@ def guarded(evidence, key, destination, operation):
         gate = Gate(check_log, key, trial)
         ledger = evidence / "ledger.jsonl"
         def entry(state, **fields):
-            append(ledger, dict(state=state, key=key, trial=trial, utc=time.time(),
+            append(ledger, dict(state=state, key=key, trial=trial, utc=time.time(), detector_version=DETECTOR_VERSION,
+                   guard_sha256=source_sha,
                    samples=str(check_log.relative_to(evidence).as_posix()), **fields))
+        source_sha = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
         entry("waiting_for_idle")
         gate.wait()
         entry("admitted_to_run")
@@ -176,6 +247,7 @@ def guarded(evidence, key, destination, operation):
         # Publish only after postflight. On resumed studies the existing
         # directory can contain a previous attempts/ archive.
         evidence_record = dict(key=key, trial=trial, sample_counts=dict(gate.counts),
+                               detector_version=DETECTOR_VERSION, guard_sha256=source_sha,
                                trace=str(check_log.relative_to(evidence).as_posix()))
         (directory/"gpu-isolation.json").write_text(json.dumps(evidence_record), encoding="utf-8")
         if destination.exists():

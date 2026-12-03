@@ -107,7 +107,7 @@ def terminate(proc):
     proc.wait(timeout=30)
 
 
-def snapshot(parent, writer, accelerator, accounting):
+def snapshot(parent, writer, accelerator, accounting, gate=None):
     """Write simultaneous tree samples in the format consumed by resource_metrics."""
     now = time.time()
     rss = 0
@@ -131,7 +131,10 @@ def snapshot(parent, writer, accelerator, accounting):
         if measured_rss is not None:
             rss += measured_rss
         writer.writerow((now, proc.pid, getattr(memory, "pss", None), measured_rss, created, user, system))
-    return rss, accelerator.usage(pids) if accelerator else None
+    if accelerator is None:
+        return rss, None
+    value = gate.gpu_memory(lambda: accelerator.usage(pids)) if gate else accelerator.usage(pids)
+    return rss, value
 
 
 def supervise(command, folder, env, task, accelerator, cpu, gate=None):
@@ -160,7 +163,7 @@ def supervise(command, folder, env, task, accelerator, cpu, gate=None):
                 cpu_used = parent.cpu_affinity()
             while proc.poll() is None:
                 cycle_start = time.monotonic()
-                rss, mib = snapshot(parent, writer, accelerator, accounting)
+                rss, mib = snapshot(parent, writer, accelerator, accounting, gate)
                 samples += 1
                 if gate and gate.running([p.pid for p in descendants(parent)]):
                     exit_status = {"status": "excluded_gpu_activity", "error": gate.reason}

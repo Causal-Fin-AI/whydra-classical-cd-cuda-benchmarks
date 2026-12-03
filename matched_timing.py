@@ -68,6 +68,8 @@ def main():
         implementation.write_text(json.dumps(dict(guard_sha256=guard_hash, worker_cpu=args.cpu,
             missing_live_samples=2, unattributed_live_samples=6, post_settle_seconds=1.3,
             max_driver_sample_age_seconds=2.5, max_future_sample_seconds=1,
+            detector_version=2, max_heartbeat_gap_seconds=6.0, max_wall_monotonic_disagreement_seconds=1.0,
+            driver_acquisition_timeout_seconds=2.0,
             conservative_postflight="Board >15% after settle excludes even if this may reflect residual own GPU activity."),
             indent=2), encoding="utf-8")
     elif not implementation.exists() or read(implementation).get("guard_sha256") != guard_hash or read(implementation).get("worker_cpu") != args.cpu:
