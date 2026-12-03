@@ -51,10 +51,11 @@ The clock starts with loaded observations and includes the input copy, library-s
 On the prepared Windows worker, run the paired coordinator in a new output directory. Running the same command again resumes the existing study.
 
 ```powershell
-.\venvs\whydra\Scripts\python.exe -u matched_timing.py --root . --data mixed-paper-inputs --output matched-sweep
+.\venvs\whydra\Scripts\python.exe -u matched_timing.py --root . --data mixed-paper-inputs --output matched-sweep --cpu 2
+python paired_tables.py --study matched-sweep --output matched-sweep/tables.md
 ```
 
-The output contains the coordinator status and separate `cold/` and `warm/` trees with the per-fit receipts, returned graphs, scores, policy decisions and paired skeleton results. [Paired study coordinator](matched_timing.py)
+The output contains the coordinator status and separate `cold/` and `warm/` trees with the per-fit receipts, returned graphs, scores, policy decisions and paired skeleton results. To render a table while work is in progress, pass `--interim` to the table command. [Paired study coordinator](matched_timing.py) · [Paired table renderer](paired_tables.py)
 
 ## Read the paper tables
 
