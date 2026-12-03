@@ -208,6 +208,8 @@ def launch_one(root, task, exepath, case, accelerator, cpu, *, runs=None, data=N
     source = inside(data or root / "datasets", case["path"])
     request = dict(task, data_path=str(source / "data.npy"), data_csv_path=str(source / "data.csv"),
                    csv_header=True)
+    if task.get("timing_mode") == "warm":
+        request["warmup_path"] = str(inside(data, task["warmup_case_path"]) / "data.npy")
     atomic_json(folder / "request.json", request)
     if task["library"] in {"pcalg", "bnlearn-r"}:
         command = [str(exepath), "--vanilla", str(root / "classical/benchmarking/synthetic/adapters/r_worker.R")]
@@ -237,6 +239,8 @@ def launch_one(root, task, exepath, case, accelerator, cpu, *, runs=None, data=N
     elif task["library"] == "andrey-cuda":
         receipts["andrey_cuda.py"] = file_hash(HERE / "andrey_cuda.py")
     receipts["cpu_accounting.py"] = file_hash(HERE / "cpu_accounting.py")
+    if "timing_mode" in task:
+        receipts["matched_fit.py"] = file_hash(HERE / "matched_fit.py")
     prefix = root / "whydra"
     if task["library"].startswith("whydra-") and (prefix / ".git").exists() and shutil.which("git"):
         revision = subprocess.run(["git", "-C", str(prefix), "rev-parse", "HEAD"],

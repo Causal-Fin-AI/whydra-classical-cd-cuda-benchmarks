@@ -141,6 +141,7 @@ def phase_manifest(run, data, tasks, hardware):
 def selected(task, args):
     return ((not args.libraries or task["library"] in args.libraries) and
             (not args.algorithms or task["algorithm"] in args.algorithms) and
+            (not getattr(args, "repeat_seeds", None) or task["seed"] in args.repeat_seeds) and
             (not args.sizes or len(task["nodes"]) in args.sizes))
 
 
@@ -194,6 +195,8 @@ def run_phase(args, phase, tasks, cases, root, data, destination, config, hardwa
             tid = task["id"]
             if tid not in statuses:
                 if not selected(task, args):
+                    if tid in policy:
+                        completed[(*group(task), task["seed"])] = {**policy[tid], "source": policy[tid].get("source", tid)}
                     continue
                 skip = decision(task, phase, completed, previous, prior_timeouts)
                 if skip:
@@ -232,9 +235,11 @@ def main():
     parser.add_argument("--data", type=Path, required=True, help="Verified classical case collection")
     parser.add_argument("--output", type=Path, required=True, help="Dedicated size-study directory")
     parser.add_argument("--phase", choices=["all", "initial", "retry"], default="all")
+    parser.add_argument("--timing-mode", choices=["cold", "warm"], help="Use the matched, synchronized host-matrix fit clock")
     parser.add_argument("--libraries", choices=list(PAIRS), nargs="+")
     parser.add_argument("--algorithms", choices=["PC", "FCI", "RAI"], nargs="+")
     parser.add_argument("--sizes", type=int, nargs="+")
+    parser.add_argument("--repeat-seeds", type=int, nargs="+")
     parser.add_argument("--manifest-sha256", help="Require a specific data manifest hash")
     parser.add_argument("--dry-run", action="store_true", help="Verify inputs and print the plan without launching or writing")
     score = parser.add_mutually_exclusive_group()
@@ -255,6 +260,12 @@ def main():
     hardware = device_identity()
     ram = int(recipe["limits"]["memory_fraction"] * hardware["ram_bytes"])
     tasks, cases = build_plan(data, manifest, recipe, PHASES["initial"][2], ram)
+    if args.timing_mode:
+        warm_case, = [c for c in cases.values() if c["variables"] == 10 and c["rows"] == 10000 and c["seed"] == 0]
+        for task in tasks:
+            task.update(timing_mode=args.timing_mode, warmup_dataset_id=warm_case["id"],
+                        warmup_nodes=warm_case["nodes"], warmup_case_path=warm_case["path"],
+                        warmup_data_sha256=warm_case["files"]["data.npy"])
     slots = [t for t in tasks if selected(t, args)]
     if not slots:
         parser.error("No matching configurations")

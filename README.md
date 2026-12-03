@@ -42,6 +42,20 @@ A matching CUDA-enabled PyTorch installation in an Eighonet kernel can be reused
 
 The initial plan has 150 full-graph slots (five implementation/algorithm pairs × six datasets × five fit seeds) and 30 paired skeleton comparisons. Each full fit has a 30-minute deadline. A configuration that records a timeout becomes eligible for the three-hour retry series. Within a phase, a seed-0 timeout skips the remaining seeds of the configuration. The retry policy can infer a timeout from an earlier measured one at the same or smaller size and records its source. [Sweep and retry policy](run_size_sweep.py)
 
+### Compare the first fit with a warmed fit
+
+The paired study runs the six frozen datasets, in their stored column order, once per timing mode and fit seed. Each measurement gets a fresh worker on the same GPU. In **cold** mode the target is the first fit after imports, device initialization and binary loading. In **warm** mode the worker first fits the same algorithm once on the frozen 10-node, 10,000-row graph with seed 0. It discards that output and resets the seed before timing the target. At 10 nodes the warm-up and the target use the same observations.
+
+The clock starts with loaded observations and includes the input copy, library-specific input preparation, discovery, copying the result to host memory, and GPU synchronization. A full graph includes orientation. A PC skeleton stops with the undirected adjacency matrix. Both modes use the same clock within each comparison. Structural validation, scoring and writing results happen afterwards.
+
+On the prepared Windows worker, run the paired coordinator in a new output directory. Running the same command again resumes the existing study.
+
+```powershell
+.\venvs\whydra\Scripts\python.exe -u matched_timing.py --root . --data mixed-paper-inputs --output matched-sweep
+```
+
+The output contains the coordinator status and separate `cold/` and `warm/` trees with the per-fit receipts, returned graphs, scores, policy decisions and paired skeleton results. [Paired study coordinator](matched_timing.py)
+
 ## Read the paper tables
 
 `paper-sweep/queue-status.json` records the active phase. The `results/` and `retries/` subdirectories contain per-fit records, process traces, graph hashes and policy outcomes. `metrics/` and `retry-metrics/` contain the classical collector's CSV and JSON outputs. The `skeleton/` directory holds each paired skeleton comparison. Render the Markdown tables again after a scoring checkpoint to include new results. [Table renderer](paper_tables.py)

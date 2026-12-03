@@ -20,6 +20,8 @@ def main():
     parser.add_argument("--retry-failed", action="store_true")
     parser.add_argument("--library", type=Path, help="Prebuilt cuPC-S shared library")
     parser.add_argument("--metrics-source", type=Path, help="Pinned source directory containing whydra_metrics/")
+    parser.add_argument("--timing-mode", choices=["cold", "warm"], help="Use the paired fit timing protocol in a separate output root")
+    parser.add_argument("--warmup-data", type=Path, help="Frozen 10,000 × 10 mixed case directory for warm mode")
     args = parser.parse_args()
     root = args.root.resolve()
     benchmark_path(root)
@@ -35,6 +37,18 @@ def main():
     output = (args.output or root / "results").resolve()
     if file_hash(data / "manifest.json") != args.manifest_sha256:
         raise ValueError("Classical dataset manifest checksum mismatch.")
+    timing_args = ["--timing-mode", args.timing_mode] if args.timing_mode else []
+    if args.timing_mode == "warm":
+        if args.warmup_data is None:
+            parser.error("--timing-mode warm requires --warmup-data")
+        warmup = args.warmup_data.resolve()
+        matches = [case for case in read(data / "manifest.json")["cases"] if case["id"] == "scaling_mixed_n10_seed0"]
+        if len(matches) != 1 or warmup != inside(data, matches[0]["path"]).resolve():
+            parser.error("--warmup-data must point at the mixed seed-zero 10-node case in this manifest")
+        for name in ("data.npy", "recipe.json"):
+            if file_hash(warmup / name) != matches[0]["files"][name]:
+                raise ValueError(f"Warmup case checksum mismatch: {name}")
+        timing_args += ["--warmup-data", str(warmup)]
     seeds = args.repeat_seeds if args.repeat_seeds is not None else [0]
     if len(set(seeds)) != len(seeds) or not all(0 <= seed < 2**32 for seed in seeds):
         parser.error("Repeat seeds must be distinct unsigned 32-bit integers")
@@ -64,8 +78,10 @@ def main():
                 if receipt.exists():
                     previous = read(receipt)
                     if (previous.get("data_sha256") != case["files"]["data.npy"]
-                            or previous.get("repeat_seed", 0) != seed):
-                        raise ValueError(f"Existing comparison uses different data or repeat seed: {folder}")
+                            or previous.get("repeat_seed", 0) != seed
+                            or previous.get("timing_mode") != args.timing_mode
+                            or (args.timing_mode and previous.get("timing_protocol") != "matched-pc-skeleton-v1")):
+                        raise ValueError(f"Existing comparison uses different data, repeat seed or timing protocol: {folder}")
                     success = all(row["status"] == "ok" for row in previous["records"].values())
                     if success or not args.retry_failed:
                         print(f"Recorded {relative}", flush=True)
@@ -75,7 +91,7 @@ def main():
                     archive.parent.mkdir(parents=True, exist_ok=True)
                     folder.rename(archive)
                 subprocess.run([str(python), str(script), "--dataset", str(dataset), "--library", str(binary),
-                                "--output", str(folder), "--repeat-seed", str(seed)], cwd=root, env=env, check=True)
+                                "--output", str(folder), "--repeat-seed", str(seed), *timing_args], cwd=root, env=env, check=True)
                 rows = read(receipt)["records"]
                 print(relative, {name: row["status"] for name, row in rows.items()}, flush=True)
 

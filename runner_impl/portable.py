@@ -53,7 +53,7 @@ def fit_environment(root, library, cpu_index):
             "PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "COMSPEC", "USERPROFILE", "APPDATA",
             "LOCALAPPDATA", "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "TEMP", "TMP",
             "HOME", "LANG", "LC_ALL", "JAVA_HOME", "R_HOME", "R_LIBS_USER", "R_LIBS_SITE",
-            "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH", "CUDA_PATH", "CUDA_HOME", "CUDA_VISIBLE_DEVICES"}
+            "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH", "CUDA_PATH", "CUDA_HOME", "CUDA_VISIBLE_DEVICES", "CUDA_MODULE_LOADING"}
     env = {key: value for key, value in os.environ.items() if key.upper() in keys}
     env.update(PYTHONUNBUFFERED="1", PYTHONHASHSEED="0", PYTHONNOUSERSITE="1",
                OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1",

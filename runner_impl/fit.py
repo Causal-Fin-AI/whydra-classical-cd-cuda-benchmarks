@@ -11,6 +11,9 @@ from portable import benchmark_path, read
 
 
 def execute(root, request):
+    if "timing_mode" in request:
+        from matched_fit import execute as matched_execute
+        return matched_execute(root, request)
     import numpy as np
     from threadpoolctl import threadpool_info, threadpool_limits
 
