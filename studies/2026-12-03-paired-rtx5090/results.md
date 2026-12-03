@@ -2,11 +2,11 @@
 
 [Original Lotus CPU tables](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/issues/7#issuecomment-7257306550) · [Benchmark source](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks) · [Frozen six-size inputs](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/releases/tag/mixed-paper-inputs-v1) · [Paired records and metrics](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/releases/tag/paired-mixed-rtx5090-20261203)
 
-**Interim checkpoint.** The 30-minute series is complete for both timing modes at all six sizes. All 292 full-graph attempts and all 60 PC skeleton comparisons have been independently verified. Each numeric fit time is a five-repeat median. All 60 cuPC-S/Whydra skeleton pairs returned identical edges.
+**Interim checkpoint.** The 30-minute series is complete for both timing modes at all six sizes. All 293 full-graph attempts and all 60 PC skeleton comparisons have been independently verified. Each numeric fit time is a five-repeat median. All 60 cuPC-S/Whydra skeleton pairs returned identical edges.
 
 At 50 nodes Whydra PC took **0.6515 s cold and 0.01241 s warm**. All five outputs in each mode passed the structural audit. For the 500-node PC skeleton, Whydra took **0.7072 s cold and 0.06840 s warm**, and cuPC-S took **0.08975 s cold and 0.08639 s warm**.
 
-**The only pending result is Whydra RAI at 250 nodes.** Both modes reached the initial **1,800 s** worker deadline. Each timeout skipped the four later fit seeds under the paper’s rule. The cold three-hour retry started at **15:23:55 UTC on 3 December**. The warm retry follows on the same GPU. In the archived retry plan, cold has 5 outstanding slots and warm has 5 outstanding slots. The provisional TMO entries below give the initial deadline.
+**Only the warm 250-node RAI retry is running.** Both modes reached the initial **1,800 s** worker deadline. The cold retry also reached its **10,800 s** deadline. The warm retry began at **18:24:10 UTC on 3 December**, with its deadline at **21:24:10 UTC (00:24:10 on 4 December in Istanbul)**. Cold has finished. In the archived retry plan, cold has 0 outstanding slots and warm has 5 outstanding slots. The four later seeds are skipped if seed 0 times out.
 
 The independent reviewer checked every table cell against the raw data. All 125 full-graph pairs with native outputs in both modes had identical matrices. The preliminary 48-fit batch taken under competing GPU load is excluded. One cold 500-node skeleton trial with a 19.267-second gap in device monitoring was replaced by a fresh trial of the same seed. [Executed benchmark code](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/tree/c7cd35e6518d8f3b2780c46fc6d124e198ae6e8f)
 
@@ -22,7 +22,7 @@ Median seconds on one Eighonet RTX 5090 and one host CPU worker. Each column giv
 | FCI | Andrey (hybrid) | warm | 0.009169 | 0.03335 | 0.2378<sup>++</sup> | 0.303<sup>++</sup> | 2.431† | 2.389† |
 | FCI | Whydra CUDA | cold | 1.079 | 0.6973 | 0.8903<sup>++</sup> | 0.9156<sup>++</sup> | 2.862† | 1.626† |
 | FCI | Whydra CUDA | warm | 0.01397 | 0.0265 | 0.2264<sup>++</sup> | 0.1918<sup>++</sup> | 2.121† | 0.9802† |
-| RAI | Whydra CUDA | cold | 1.213 | 1.142<sup>++</sup> | 1.239<sup>++</sup> | 1.4<sup>++</sup> | 1,800 (TMO)‡ | 3.318<sup>++</sup> |
+| RAI | Whydra CUDA | cold | 1.213 | 1.142<sup>++</sup> | 1.239<sup>++</sup> | 1.4<sup>++</sup> | 10,800 (TMO) | 3.318<sup>++</sup> |
 | RAI | Whydra CUDA | warm | 0.006346 | 0.02882<sup>++</sup> | 0.09239<sup>++</sup> | 0.1977<sup>++</sup> | 1,800 (TMO)‡ | 2.097<sup>++</sup> |
 | PC skeleton | cuPC-S | cold | 0.005411 | 0.007982 | 0.03239 | 0.03409 | 0.06158 | 0.08975 |
 | PC skeleton | cuPC-S | warm | 0.001237 | 0.003866 | 0.02836 | 0.03071 | 0.05795 | 0.08639 |
