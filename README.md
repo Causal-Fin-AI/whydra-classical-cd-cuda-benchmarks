@@ -44,6 +44,8 @@ The initial plan has 150 full-graph slots (five implementation/algorithm pairs Ã
 
 ### Compare the first fit with a warmed fit
 
+The Eighonet results table gives both timings at 10, 50, 100, 150, 250 and 500 nodes. [Paired results and graph audits](studies/2026-12-03-paired-rtx5090/results.md) Â· [Raw receipts and GPU utilization traces](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/releases/tag/paired-mixed-rtx5090-20261203)
+
 The paired study runs the six frozen datasets, in their stored column order, once per timing mode and fit seed. Each measurement gets a fresh worker on the same GPU. In **cold** mode the target is the first fit after imports, device initialization and binary loading. In **warm** mode the worker first fits the same algorithm once on the frozen 10-node, 10,000-row graph with seed 0. It discards that output and resets the seed before timing the target. At 10 nodes the warm-up and the target use the same observations.
 
 The clock starts with loaded observations and includes the input copy, library-specific input preparation, discovery, copying the result to host memory, and GPU synchronization. A full graph includes orientation. A PC skeleton stops with the undirected adjacency matrix. Both modes use the same clock within each comparison. Structural validation, scoring and writing results happen afterwards.
