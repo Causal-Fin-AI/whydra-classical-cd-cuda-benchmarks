@@ -2,13 +2,13 @@
 
 [Original Lotus CPU tables](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/issues/7#issuecomment-7257306550) · [Benchmark source](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks) · [Frozen six-size inputs](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/releases/tag/mixed-paper-inputs-v1) · [Paired records and metrics](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/releases/tag/paired-mixed-rtx5090-20261203)
 
-**Interim checkpoint.** The table covers all six sizes. All 290 full-graph fits scheduled before the 250-node RAI trials are complete. All 59 verified cuPC-S/Whydra skeleton pairs returned identical edges.
+**Interim checkpoint.** The table covers all six sizes. All 290 full-graph fits scheduled before the 250-node RAI trials and all 60 PC skeleton comparisons have been independently verified. Each numeric timing is the median of five measurements. All 60 cuPC-S/Whydra skeleton pairs returned identical edges.
 
-At 50 nodes Whydra PC took **0.6515 s cold and 0.01241 s warm**. All five outputs in each mode passed the structural audit. For the 500-node PC skeleton, the warm medians were **0.06840 s for Whydra and 0.08639 s for cuPC-S**, with identical edges in all five pairs.
+At 50 nodes Whydra PC took **0.6515 s cold and 0.01241 s warm**. All five outputs in each mode passed the structural audit. For the 500-node PC skeleton, Whydra took **0.7072 s cold and 0.06840 s warm**, and cuPC-S took **0.08975 s cold and 0.08639 s warm**.
 
-**What is still running?** Whydra RAI at 250 nodes is the only full-graph case pending. Its cold 30-minute attempt began at 14:21 UTC. The cold 500-node skeleton cells show four repeats each. The reviewer excluded one pair because 19.267 seconds of GPU monitoring were missing. A replacement is scheduled. In terms of repeat slots, cold has 7 outstanding slots and warm has 5 outstanding slots.
+**What is still running?** Only Whydra RAI at 250 nodes. The cold worker reached its 1,800-second initial limit. The warm worker started at 14:53 UTC on 3 December. Both RAI cells are pending in this checkpoint while the timeout policy runs. In the archived ordinary-fit plan, cold has 5 outstanding slots and warm has 5 outstanding slots.
 
-The independent reviewer checked every table cell against the raw data. The 125 full-graph pairs with native outputs in both modes had identical matrices. The preliminary 48-fit batch taken under competing GPU load is excluded. [Executed benchmark code](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/tree/c7cd35e6518d8f3b2780c46fc6d124e198ae6e8f)
+The independent reviewer checked every table cell against the raw data. All 125 full-graph pairs with native outputs in both modes had identical matrices. The preliminary 48-fit batch taken under competing GPU load is excluded. One cold 500-node skeleton trial with a 19.267-second gap in device monitoring was replaced by a fresh trial of the same seed. [Executed benchmark code](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/tree/c7cd35e6518d8f3b2780c46fc6d124e198ae6e8f)
 
 Median seconds on one Eighonet RTX 5090 and one host CPU worker. Each column gives the number of nodes. A **cold** measurement is the first fit in a fresh process after CUDA and native dependencies are ready. A **warm** measurement follows exactly one discarded fit of the same algorithm and implementation on the frozen 10-node input (seed 0). Target fits use seeds 0–4 on the same 10,000 observations for each size. Andrey uses GPU correlation and CPU Fisher–Z search.
 
@@ -24,9 +24,9 @@ Median seconds on one Eighonet RTX 5090 and one host CPU worker. Each column giv
 | FCI | Whydra CUDA | warm | 0.01397 | 0.0265 | 0.2264<sup>++</sup> | 0.1918<sup>++</sup> | 2.121† | 0.9802† |
 | RAI | Whydra CUDA | cold | 1.213 | 1.142<sup>++</sup> | 1.239<sup>++</sup> | 1.4<sup>++</sup> | — | 3.318<sup>++</sup> |
 | RAI | Whydra CUDA | warm | 0.006346 | 0.02882<sup>++</sup> | 0.09239<sup>++</sup> | 0.1977<sup>++</sup> | — | 2.097<sup>++</sup> |
-| PC skeleton | cuPC-S | cold | 0.005411 | 0.007982 | 0.03239 | 0.03409 | 0.06158 | 0.08938 (4/5)‡ |
+| PC skeleton | cuPC-S | cold | 0.005411 | 0.007982 | 0.03239 | 0.03409 | 0.06158 | 0.08975 |
 | PC skeleton | cuPC-S | warm | 0.001237 | 0.003866 | 0.02836 | 0.03071 | 0.05795 | 0.08639 |
-| PC skeleton | Whydra CUDA | cold | 0.6467 | 0.6616 | 0.6435 | 0.6509 | 0.6805 | 0.7117 (4/5)‡ |
+| PC skeleton | Whydra CUDA | cold | 0.6467 | 0.6616 | 0.6435 | 0.6509 | 0.6805 | 0.7072 |
 | PC skeleton | Whydra CUDA | warm | 0.00523 | 0.009946 | 0.01714 | 0.02251 | 0.03585 | 0.0684 |
 
 **<sup>++</sup>** means every observed fit in the cell produced a rejected graph or raised an explicit invalid-graph error. The number is the median measured fit interval through return or exception. **†** marks a runner-accepted graph rejected by the independent audit. **?** means an audit is unresolved. **‡** marks an incomplete cell. A count such as (3/5) gives the repeats contributing to the median. **TMO** gives a measured timeout limit or an explicit policy inference. **×** means attempts yielded no usable timing for these categories. **—** means no measurement.
@@ -64,9 +64,9 @@ Medians in MiB across runner-accepted repeats. Parentheses give measurement coun
 | FCI | Andrey (hybrid) | cold | 500 | 5283 (5) | — | 88.24 (5) |
 | FCI | Whydra CUDA | cold | 500 | 5279 (5) | — | 115.1 (5) |
 | PC skeleton | cuPC-S | cold | 100 | 3824 (5) | — | — |
-| PC skeleton | cuPC-S | cold | 500 | 3908 (4) | — | — |
+| PC skeleton | cuPC-S | cold | 500 | 3909 (5) | — | — |
 | PC skeleton | Whydra CUDA | cold | 100 | 5092 (5) | — | 16 (5) |
-| PC skeleton | Whydra CUDA | cold | 500 | 5196 (4) | — | 115.1 (4) |
+| PC skeleton | Whydra CUDA | cold | 500 | 5196 (5) | — | 115.1 (5) |
 | PC | Whydra CUDA | warm | 100 | 5121 (5) | — | 23.4 (5) |
 | PC | Whydra CUDA | warm | 500 | 5125 (5) | — | 123.2 (5) |
 | FCI | Andrey (hybrid) | warm | 500 | 5284 (5) | — | 88.24 (5) |
@@ -108,13 +108,13 @@ Full-graph metrics require independently valid predictions and validated referen
 | cuPC-S | cold | 100 | 0.8056 (5) | 70 (5) | 5/5 |
 | cuPC-S | cold | 150 | 0.838 (5) | 92 (5) | 5/5 |
 | cuPC-S | cold | 250 | 0.8238 (5) | 175 (5) | 5/5 |
-| cuPC-S | cold | 500 | 0.8343 (4) | 342 (4) | 4/4 |
+| cuPC-S | cold | 500 | 0.8343 (5) | 342 (5) | 5/5 |
 | Whydra CUDA | cold | 10 | 0.8333 (5) | 6 (5) | 5/5 |
 | Whydra CUDA | cold | 50 | 0.8256 (5) | 30 (5) | 5/5 |
 | Whydra CUDA | cold | 100 | 0.8056 (5) | 70 (5) | 5/5 |
 | Whydra CUDA | cold | 150 | 0.838 (5) | 92 (5) | 5/5 |
 | Whydra CUDA | cold | 250 | 0.8238 (5) | 175 (5) | 5/5 |
-| Whydra CUDA | cold | 500 | 0.8343 (4) | 342 (4) | 4/4 |
+| Whydra CUDA | cold | 500 | 0.8343 (5) | 342 (5) | 5/5 |
 | cuPC-S | warm | 10 | 0.8333 (5) | 6 (5) | 5/5 |
 | cuPC-S | warm | 50 | 0.8256 (5) | 30 (5) | 5/5 |
 | cuPC-S | warm | 100 | 0.8056 (5) | 70 (5) | 5/5 |
