@@ -90,8 +90,20 @@ def main():
                     archive = output / "skeleton-attempts" / relative / str(time.time_ns())
                     archive.parent.mkdir(parents=True, exist_ok=True)
                     folder.rename(archive)
-                subprocess.run([str(python), str(script), "--dataset", str(dataset), "--library", str(binary),
-                                "--output", str(folder), "--repeat-seed", str(seed), *timing_args], cwd=root, env=env, check=True)
+                def perform(directory, gate=None):
+                    command = [str(python), str(script), "--dataset", str(dataset), "--library", str(binary),
+                        "--output", str(directory), "--repeat-seed", str(seed), *timing_args]
+                    if gate is None:
+                        subprocess.run(command, cwd=root, env=env, check=True)
+                    else:
+                        from gpu_isolation import watch
+                        watch(command, root, env, gate)
+                if args.timing_mode and os.environ.get("WHYDRA_GPU_GATE_ROOT"):
+                    from gpu_isolation import guarded
+                    guarded(Path(os.environ["WHYDRA_GPU_GATE_ROOT"]), f"{args.timing_mode}/skeleton/{relative.as_posix()}",
+                            folder, perform)
+                else:
+                    perform(folder)
                 rows = read(receipt)["records"]
                 print(relative, {name: row["status"] for name, row in rows.items()}, flush=True)
 

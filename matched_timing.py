@@ -51,6 +51,18 @@ def main():
     case, = [c for c in read(data/"manifest.json")["cases"] if c["variables"] == 10]
     env = study_environment(root)
     env["CUDA_MODULE_LOADING"] = "EAGER"
+    env["WHYDRA_GPU_GATE_ROOT"] = str(out / "gpu-isolation")
+    epoch = out / "gpu-isolation" / "protocol.json"
+    if not epoch.exists():
+        if any((out/mode).exists() for mode in MODES):
+            raise ValueError("This output predates the GPU isolation policy. Choose a new output directory.")
+        from gpu_isolation import IDLE_LIMIT, IDLE_SAMPLES, POST_SAMPLES, EXTERNAL_LIMIT, EXTERNAL_SPIKE, UNATTRIBUTED_LIMIT
+        epoch.parent.mkdir(exist_ok=True)
+        epoch.write_text(json.dumps(dict(preflight_limit_percent=IDLE_LIMIT, preflight_consecutive_samples=IDLE_SAMPLES,
+            postflight_samples=POST_SAMPLES, external_streak_percent=EXTERNAL_LIMIT, external_streak_seconds=3,
+            external_single_sample_percent=EXTERNAL_SPIKE, unattributed_board_percent=UNATTRIBUTED_LIMIT,
+            tick_seconds=1, trial_scope="one full worker or both paired skeleton workers", source="NVML board and process SM activity"),
+            indent=2), encoding="utf-8")
     queue = out / "queue-status.json"
     proc_id = process_identity(os.getpid())
     def status(state, phase, **extra):

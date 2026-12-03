@@ -48,6 +48,8 @@ The paired study runs the six frozen datasets, in their stored column order, onc
 
 The clock starts with loaded observations and includes the input copy, library-specific input preparation, discovery, copying the result to host memory, and GPU synchronization. A full graph includes orientation. A PC skeleton stops with the undirected adjacency matrix. Both modes use the same clock within each comparison. Structural validation, scoring and writing results happen afterwards.
 
+On Eighonet the paired coordinator checks device utilization before each full-graph worker or skeleton pair. It records GPU activity attributable to other processes during the trial, then checks the device again after the worker exits. A trial that fails these checks is stored separately and repeated after the GPU settles. The `gpu-isolation/` directory contains the policy, sample traces and decisions. These checks occur outside the fit timer. [Device utilization checks](runner_impl/gpu_isolation.py)
+
 On the prepared Windows worker, run the paired coordinator in a new output directory. Running the same command again resumes the existing study.
 
 ```powershell

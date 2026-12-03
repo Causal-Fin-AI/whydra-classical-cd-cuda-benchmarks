@@ -134,7 +134,7 @@ def snapshot(parent, writer, accelerator, accounting):
     return rss, accelerator.usage(pids) if accelerator else None
 
 
-def supervise(command, folder, env, task, accelerator, cpu):
+def supervise(command, folder, env, task, accelerator, cpu, gate=None):
     """End the isolated process tree at the requested time or sampled RSS cap."""
     from common import atomic_json
     from cpu_accounting import TreeCPU
@@ -162,6 +162,9 @@ def supervise(command, folder, env, task, accelerator, cpu):
                 cycle_start = time.monotonic()
                 rss, mib = snapshot(parent, writer, accelerator, accounting)
                 samples += 1
+                if gate and gate.running([p.pid for p in descendants(parent)]):
+                    exit_status = {"status": "excluded_gpu_activity", "error": gate.reason}
+                    break
                 if mib is not None:
                     peak = mib if peak is None else max(peak, mib)
                 if rss > limits["memory_bytes"]:
@@ -201,9 +204,19 @@ def supervise(command, folder, env, task, accelerator, cpu):
 
 
 def launch_one(root, task, exepath, case, accelerator, cpu, *, runs=None, data=None):
+    dest = (runs or root / "results") / "settings" / task["id"]
+    def perform(folder, gate=None):
+        return launch_record(root, task, exepath, case, accelerator, cpu, data, folder, gate)
+    if "timing_mode" in task and os.environ.get("WHYDRA_GPU_GATE_ROOT"):
+        from gpu_isolation import guarded
+        key = "/".join([task["timing_mode"], runs.name, task["id"]])
+        return guarded(Path(os.environ["WHYDRA_GPU_GATE_ROOT"]), key, dest, perform)
+    return perform(dest)
+
+
+def launch_record(root, task, exepath, case, accelerator, cpu, data, folder, gate):
     from common import atomic_json, file_hash, inside
     from graphs import canonical_graph, graph_hash
-    folder = (runs or root / "results") / "settings" / task["id"]
     folder.mkdir(parents=True, exist_ok=True)
     source = inside(data or root / "datasets", case["path"])
     request = dict(task, data_path=str(source / "data.npy"), data_csv_path=str(source / "data.csv"),
@@ -219,7 +232,7 @@ def launch_one(root, task, exepath, case, accelerator, cpu, *, runs=None, data=N
     env = fit_environment(root, task["library"], cpu)
     started = time.monotonic()
     try:
-        result = supervise(command, folder, env, task, accelerator, cpu)
+        result = supervise(command, folder, env, task, accelerator, cpu, gate)
     except Exception as error:
         result = {"status": "failed", "error": f"Worker supervision: {type(error).__name__}: {error}"}
     result["total_seconds"] = time.monotonic() - started
@@ -241,6 +254,8 @@ def launch_one(root, task, exepath, case, accelerator, cpu, *, runs=None, data=N
     receipts["cpu_accounting.py"] = file_hash(HERE / "cpu_accounting.py")
     if "timing_mode" in task:
         receipts["matched_fit.py"] = file_hash(HERE / "matched_fit.py")
+        if gate is not None:
+            receipts["gpu_isolation.py"] = file_hash(HERE / "gpu_isolation.py")
     prefix = root / "whydra"
     if task["library"].startswith("whydra-") and (prefix / ".git").exists() and shutil.which("git"):
         revision = subprocess.run(["git", "-C", str(prefix), "rev-parse", "HEAD"],
