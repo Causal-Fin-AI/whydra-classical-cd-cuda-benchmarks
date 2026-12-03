@@ -21,11 +21,34 @@ class PairedTablesTests(unittest.TestCase):
         self.assertEqual(p.timing([p.Repeat(p.Slot('timeout'), {}, 10800)], 0), '10,800 (TMO)')
         self.assertEqual(p.timing([p.Repeat(p.Slot('timeout_inferred'), {}, 10800)], 0), 'TMO (inferred)')
 
+    def test_final_scores_must_match_raw_receipts_and_cover_policy_slots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / 'manifest.json'
+            manifest.write_text('{}')
+            path = root / 'metrics.json'
+            tasks = {'measured': {}, 'policy_skip': {}}
+            receipts = {'measured': {'status': 'ok', 'fit_seconds': 2.0, 'graph_hash': 'g'}}
+            with self.assertRaisesRegex(ValueError, 'requires completed scoring'):
+                p.verify_final_scores(path, manifest, tasks, receipts)
+            report = dict(provenance={'runs': [{'run': 'x', 'manifest_sha256': p.hashlib.sha256(manifest.read_bytes()).hexdigest()}]},
+                attempts=[{'id': 'measured', 'current': True, 'run': 'x', 'raw_status': 'ok', 'graph_hash': 'g',
+                           'resources': {'fit_seconds': {'status': 'ok', 'value': 2.0}}}])
+            path.write_text(json.dumps(report))
+            with self.assertRaisesRegex(ValueError, 'missing planned slots'):
+                p.verify_final_scores(path, manifest, tasks, receipts)
+            report['attempts'].append({'id': 'policy_skip', 'current': True, 'run': 'x', 'raw_status': 'not_run', 'graph_hash': None})
+            path.write_text(json.dumps(report))
+            p.verify_final_scores(path, manifest, tasks, receipts)
+            receipts['measured']['fit_seconds'] = 1.99
+            with self.assertRaisesRegex(ValueError, 'stale fit time'):
+                p.verify_final_scores(path, manifest, tasks, receipts)
+
     def test_interim_frozen_manifest_and_mode_mismatch(self):
         cases = p.load(p.MANIFEST)['cases']
         warm_hash = next(c for c in cases if c['variables'] == 10)['files']['data.npy']
         tasks = [dict(id=f'{lib}-{a}-{c["id"]}-{seed}', library=lib, algorithm=a, seed=seed, nodes=c['nodes'],
-                      n_jobs=1, graph_seed=0, dataset_id=c['id'], timing_mode='cold', warmup_data_sha256=warm_hash)
+                      limits={'timeout_seconds': 1800}, n_jobs=1, graph_seed=0, dataset_id=c['id'], timing_mode='cold', warmup_data_sha256=warm_hash)
                  for a, lib in p.FULL for c in cases for seed in range(5)]
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

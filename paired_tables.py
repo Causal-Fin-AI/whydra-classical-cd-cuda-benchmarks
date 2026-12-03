@@ -79,17 +79,40 @@ def validate_timing(details, mode, warm_sha, where, protocol=FULL_PROTOCOL):
         raise ValueError(f'Unexpected completed warmup count, seed or data in {where}')
 
 
-def read_mode(study, mode, cases):
+def verify_final_scores(path, manifest, tasks, receipts):
+    if not path.is_file():
+        raise ValueError(f'Final report requires completed scoring: {path}')
+    report = load(path)
+    digest = hashlib.sha256(manifest.read_bytes()).hexdigest()
+    runs = [r['run'] for r in report['provenance']['runs'] if r['manifest_sha256'] == digest]
+    if len(runs) != 1:
+        raise ValueError(f'Final scores have the wrong manifest: {path}')
+    current = {row['id']: row for row in report['attempts'] if row['current'] and row['run'] == runs[0]}
+    if current.keys() != tasks.keys():
+        raise ValueError(f'Final scores are missing planned slots: {path}')
+    for tid, row in current.items():
+        record = receipts.get(tid, {'status': 'not_run'})
+        if (row['raw_status'] != record['status'] or row['graph_hash'] != record.get('graph_hash')
+                or row.get('incomplete_record_evidence')):
+            raise ValueError(f'Final scores disagree with the current record for {tid} in {path}')
+        scored_fit = row.get('resources', {}).get('fit_seconds', {})
+        if record.get('fit_seconds') != scored_fit.get('value') or (record.get('fit_seconds') is not None and scored_fit.get('status') != 'ok'):
+            raise ValueError(f'Final scores have a stale fit time for {tid} in {path}')
+
+
+def read_mode(study, mode, cases, require_scores=False):
     directory = study / mode
     warm_hash = cases[10]['files']['data.npy']
     tasks = {}
     phases, raw_by_phase, evidence = {}, {}, []
     hardware = None
-    for phase, (folder, _) in PHASES.items():
+    for phase, (folder, metric_folder) in PHASES.items():
         phase_tasks, slots, identity = read_phase(directory, phase)
         phases[phase] = slots
         raw_by_phase[phase] = {}
         if not phase_tasks:
+            if require_scores:
+                raise ValueError(f'Final report requires a populated manifest in {directory/folder}')
             continue
         if hardware and hardware != identity.get('hardware'):
             raise ValueError(f'Hardware changed between phases under {directory}')
@@ -103,7 +126,8 @@ def read_mode(study, mode, cases):
             unique.add((task['algorithm'], task['library'], n, task['seed']))
             if (task.get('timing_mode') != mode or n not in cases or task['dataset_id'] != cases[n]['id']
                     or task['nodes'] != cases[n]['nodes'] or task['n_jobs'] != 1 or task['graph_seed'] != 0
-                    or task.get('warmup_data_sha256') != warm_hash):
+                    or task.get('warmup_data_sha256') != warm_hash
+                    or task['limits']['timeout_seconds'] != (1800 if phase == 'initial' else 10800)):
                 raise ValueError(f'Unexpected timing mode, data, workers or warmup for {tid}')
             if tid in tasks and {k:v for k,v in tasks[tid].items() if k != 'limits'} != {k:v for k,v in task.items() if k != 'limits'}:
                 raise ValueError(f'Initial and retry task disagree for {tid}')
@@ -120,6 +144,9 @@ def read_mode(study, mode, cases):
                 evidence.append((task['algorithm'], task['library'], slots[tid]))
         if unique != expected or len(phase_tasks) != len(expected):
             raise ValueError(f'Unexpected grid in {directory/folder}')
+        if require_scores:
+            verify_final_scores(directory / metric_folder / 'metrics.json', directory / folder / 'manifest.json',
+                                phase_tasks, raw_by_phase[phase])
     first, retry = phases['initial'], phases['retry']
     groups = defaultdict(list)
     for tid, task in tasks.items():
@@ -175,9 +202,10 @@ def measurements(study, *, interim=False, release_url=None):
         raise ValueError('Final report requires the finished coordinator receipt. Use --interim for a checkpoint.')
     front, validity, memory, quality, skeleton_scores = [], [], [], [], []
     pending = {}
+    cpu_ci = []
     hardware = None
     for mode in MODES:
-        cells, evidence, paired, agreements, run_hardware = read_mode(study,mode,cases)
+        cells, evidence, paired, agreements, run_hardware = read_mode(study,mode,cases, require_scores=not interim)
         if hardware and run_hardware and hardware != run_hardware:
             raise ValueError('The cold and warm runs used different hardware')
         hardware = run_hardware or hardware
@@ -193,6 +221,10 @@ def measurements(study, *, interim=False, release_url=None):
                 reps = [r for r in cells[algorithm,lib,n][0] if r.slot.accepted]
                 if not reps:
                     continue
+                native_cpu_ci = sum(r.raw.get('details', {}).get('execution', {}).get('actual_backend') == 'cuda_initialized_cpu_ci'
+                                    for r in reps)
+                if native_cpu_ci:
+                    cpu_ci.append(f'{algorithm}, {n} nodes, {mode} ({native_cpu_ci}/{len(reps)})')
                 if (algorithm,lib) in SKELETON:
                     m = [summarize(r.raw.get('metrics',{}).get(k) for r in reps) for k in ('skeleton_f1','adjacency_shd')]
                     skeleton_scores.append([LIBRARY[lib], mode, n, *m, f'{agreements[n]}/{paired[n]}' if paired[n] else '—'])
@@ -244,8 +276,10 @@ def measurements(study, *, interim=False, release_url=None):
         '**?** means an audit is unresolved. **‡** marks an incomplete cell. A count such as (3/5) gives the repeats contributing to the median. '
         '**TMO** gives a measured timeout limit or an explicit policy inference. **×** means attempts yielded no usable timing for these categories. **—** means no measurement.',
         'Full fits measure the defensive input copy, model construction, search and synchronized native host endpoint matrix. PC skeleton rows stop at the synchronized host adjacency, '
-        'before orientation. Both clocks exclude imports, file I/O, discarded warmup, graph validation and scoring. cuPC-S supports conditioning through order 14. '
-        'Each fit initially has 1,800 seconds. Eligible full fits can retry for 10,800 seconds. The retry outcome supersedes the initial outcome for the same fit seed.'])
+        'before orientation. Both clocks exclude imports, file I/O, discarded warmup, benchmark-side graph validation and scoring. cuPC-S supports conditioning through order 14. '
+        'The 1,800-second initial and 10,800-second retry limits are whole-worker deadlines, including preparation and any warmup. Eligible full fits can retry. The retry outcome supersedes the initial outcome for the same fit seed.'])
+    if cpu_ci:
+        parts.append('The following runner-accepted Whydra fits initialized CUDA and ran their conditional-independence tests on the CPU (' + ', '.join(cpu_ci) + ').')
     qtext = block(['Algorithm','Library','Mode','Nodes','Skeleton F1','Endpoint SHD','SIDWhydra'],quality,'No independently validated full-graph scores are available.')
     stex = block(['Library','Mode','Nodes','Skeleton F1','Adjacency SHD','Pairs with identical edges'],skeleton_scores,'No skeleton scores are available.')
     aud = block(['Algorithm','Library','Mode','Audit passes / measured non-timeout attempts','Awaiting audit'],validity,'No audit results are available.')
