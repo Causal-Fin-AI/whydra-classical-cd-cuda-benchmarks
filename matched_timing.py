@@ -53,6 +53,8 @@ def main():
     env["CUDA_MODULE_LOADING"] = "EAGER"
     env["WHYDRA_GPU_GATE_ROOT"] = str(out / "gpu-isolation")
     epoch = out / "gpu-isolation" / "protocol.json"
+    guard_hash = hashlib.sha256((root / "runner_impl/gpu_isolation.py").read_bytes()).hexdigest()
+    implementation = epoch.with_name("implementation.json")
     if not epoch.exists():
         if any((out/mode).exists() for mode in MODES):
             raise ValueError("This output predates the GPU isolation policy. Choose a new output directory.")
@@ -63,6 +65,13 @@ def main():
             external_single_sample_percent=EXTERNAL_SPIKE, unattributed_board_percent=UNATTRIBUTED_LIMIT,
             tick_seconds=1, trial_scope="one full worker or both paired skeleton workers", source="NVML board and process SM activity"),
             indent=2), encoding="utf-8")
+        implementation.write_text(json.dumps(dict(guard_sha256=guard_hash, worker_cpu=args.cpu,
+            missing_live_samples=2, unattributed_live_samples=6, post_settle_seconds=1.3,
+            max_driver_sample_age_seconds=2.5, max_future_sample_seconds=1,
+            conservative_postflight="Board >15% after settle excludes even if this may reflect residual own GPU activity."),
+            indent=2), encoding="utf-8")
+    elif not implementation.exists() or read(implementation).get("guard_sha256") != guard_hash or read(implementation).get("worker_cpu") != args.cpu:
+        raise ValueError("The GPU isolation source or CPU pin differs from this epoch. Choose a new output directory.")
     queue = out / "queue-status.json"
     proc_id = process_identity(os.getpid())
     def status(state, phase, **extra):
