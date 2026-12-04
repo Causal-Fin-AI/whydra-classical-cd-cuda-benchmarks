@@ -2,13 +2,11 @@
 
 [Original Lotus CPU tables](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/issues/7#issuecomment-7257306550) · [Benchmark source](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks) · [Frozen six-size inputs](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/releases/tag/mixed-paper-inputs-v1) · [Paired records and metrics](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/releases/tag/paired-mixed-rtx5090-20261203)
 
-**Interim checkpoint.** The 30-minute series is complete for both timing modes at all six sizes. All 293 full-graph attempts and all 60 PC skeleton comparisons have been independently verified. Each numeric fit time is a five-repeat median. All 60 cuPC-S/Whydra skeleton pairs returned identical edges.
+**Final results.** The Eighonet RTX 5090 benchmark finished at 01:59:53 Istanbul time on 4 December 2026. A second agent verified all 84 timing cells against 294 full-graph attempts and 60 paired PC skeleton comparisons. Every completed timing cell is the median of five repeats.
 
-At 50 nodes Whydra PC took **0.6515 s cold and 0.01241 s warm**. All five outputs in each mode passed the structural audit. For the 500-node PC skeleton, Whydra took **0.7072 s cold and 0.06840 s warm**, and cuPC-S took **0.08975 s cold and 0.08639 s warm**.
+At 50 nodes, Whydra PC took **0.6515 s cold and 0.01241 s warm**. All five outputs in each mode passed the structural audit. At 500 nodes, Whydra’s PC skeleton took **0.7072 s cold and 0.06840 s warm**, compared with **0.08975 s cold and 0.08639 s warm** for cuPC-S. The two libraries returned identical edges in all 60 skeleton comparisons. All 125 cold/warm full-graph pairs with native outputs in both modes had identical matrices.
 
-**Only the warm 250-node RAI retry is running.** Both modes reached the initial **1,800 s** worker deadline. The cold retry also reached its **10,800 s** deadline. The warm retry began at **18:24:10 UTC on 3 December**, with its deadline at **21:24:10 UTC (00:24:10 on 4 December in Istanbul)**. Cold has finished. In the archived retry plan, cold has 0 outstanding slots and warm has 5 outstanding slots. The four later seeds are skipped if seed 0 times out.
-
-The independent reviewer checked every table cell against the raw data. All 125 full-graph pairs with native outputs in both modes had identical matrices. The preliminary 48-fit batch taken under competing GPU load is excluded. One cold 500-node skeleton trial with a 19.267-second gap in device monitoring was replaced by a fresh trial of the same seed. [Executed benchmark code](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/tree/c7cd35e6518d8f3b2780c46fc6d124e198ae6e8f)
+**Whydra RAI at 250 nodes timed out in both modes.** Each seed-0 attempt reached its 30-minute worker deadline. The three-hour retries also timed out, at 10,800.453 s cold and 10,800.610 s warm. Under the paper’s rule, each seed-0 timeout skips the four later repeats.
 
 Median seconds on one Eighonet RTX 5090 and one host CPU worker. Each column gives the number of nodes. A **cold** measurement is the first fit in a fresh process after CUDA and native dependencies are ready. A **warm** measurement follows exactly one discarded fit of the same algorithm and implementation on the frozen 10-node input (seed 0). Target fits use seeds 0–4 on the same 10,000 observations for each size. Andrey uses GPU correlation and CPU Fisher–Z search.
 
@@ -23,15 +21,19 @@ Median seconds on one Eighonet RTX 5090 and one host CPU worker. Each column giv
 | FCI | Whydra CUDA | cold | 1.079 | 0.6973 | 0.8903<sup>++</sup> | 0.9156<sup>++</sup> | 2.862† | 1.626† |
 | FCI | Whydra CUDA | warm | 0.01397 | 0.0265 | 0.2264<sup>++</sup> | 0.1918<sup>++</sup> | 2.121† | 0.9802† |
 | RAI | Whydra CUDA | cold | 1.213 | 1.142<sup>++</sup> | 1.239<sup>++</sup> | 1.4<sup>++</sup> | 10,800 (TMO) | 3.318<sup>++</sup> |
-| RAI | Whydra CUDA | warm | 0.006346 | 0.02882<sup>++</sup> | 0.09239<sup>++</sup> | 0.1977<sup>++</sup> | 1,800 (TMO)‡ | 2.097<sup>++</sup> |
+| RAI | Whydra CUDA | warm | 0.006346 | 0.02882<sup>++</sup> | 0.09239<sup>++</sup> | 0.1977<sup>++</sup> | 10,800 (TMO) | 2.097<sup>++</sup> |
 | PC skeleton | cuPC-S | cold | 0.005411 | 0.007982 | 0.03239 | 0.03409 | 0.06158 | 0.08975 |
 | PC skeleton | cuPC-S | warm | 0.001237 | 0.003866 | 0.02836 | 0.03071 | 0.05795 | 0.08639 |
 | PC skeleton | Whydra CUDA | cold | 0.6467 | 0.6616 | 0.6435 | 0.6509 | 0.6805 | 0.7072 |
 | PC skeleton | Whydra CUDA | warm | 0.00523 | 0.009946 | 0.01714 | 0.02251 | 0.03585 | 0.0684 |
 
-**<sup>++</sup>** means every observed fit in the cell produced a rejected graph or raised an explicit invalid-graph error. The number is the median measured fit interval through return or exception. **†** marks a runner-accepted graph rejected by the independent audit. **?** means an audit is unresolved. **‡** marks an incomplete cell. A count such as (3/5) gives the repeats contributing to the median. **TMO** gives a measured timeout limit or an explicit policy inference. **×** means attempts yielded no usable timing for these categories. **—** means no measurement.
+**<sup>++</sup>** means every repeat returned a graph rejected by the runner or raised an invalid-graph error. The number gives the median time to that return or error. **†** means the runner accepted the graph and the independent structural audit rejected it. **TMO** gives the measured worker deadline. A dash in the metric tables means the measurement was unavailable.
 
 Full fits measure the defensive input copy, model construction, search and synchronized native host endpoint matrix. PC skeleton rows stop at the synchronized host adjacency, before orientation. Both clocks exclude imports, file I/O, discarded warmup, benchmark-side graph validation and scoring. cuPC-S supports conditioning through order 14. The 1,800-second initial and 10,800-second retry limits are whole-worker deadlines, including preparation and any warmup. Eligible full fits can retry. The retry outcome supersedes the initial outcome for the same fit seed.
+
+The six columns use the frozen mixed SCMGen inputs in their original stored order, with graph seed 0, Fisher–Z at α = 0.05 and one worker. The 10-, 50-, 100- and 500-node inputs come directly from the reviewer release. Two independent reconstructions of the 150- and 250-node inputs from the pinned recipe matched byte for byte. [Input provenance](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/releases/tag/mixed-paper-inputs-v1)
+
+The clean run took about 11½ hours. Seven hours went to the four measured RAI deadlines. The run excluded a preliminary 48-fit batch with competing GPU work. It also replaced one cold 500-node skeleton trial with a 19.267-second gap in GPU monitoring. The reviewed archive preserves the original and the replacement. [Final reviewed evidence](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/releases/download/paired-mixed-rtx5090-20261203/paired-final-reviewed.zip) · [Independent verification code](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/tree/bea6559/studies/2026-12-03-paired-rtx5090/review)
 
 <details>
 <summary>Structural validity, memory and graph quality</summary>
