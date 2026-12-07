@@ -1,9 +1,11 @@
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from run_size_sweep import decision, group
+from run_size_sweep import check_retry_build, decision, group
 
 
 def task(size, seed=0, library="whydra-cuda", algorithm="PC"):
@@ -12,6 +14,20 @@ def task(size, seed=0, library="whydra-cuda", algorithm="PC"):
 
 
 class SizeSweepPolicyTests(unittest.TestCase):
+    def test_retry_requires_same_whydra_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            manifest = out / "results/manifest.json"
+            manifest.parent.mkdir()
+            pin = {"version": "0.2.1", "extensions": {"rai.pyd": "pinned"}}
+            for identity in ({}, {"whydra": {"version": "0.2.0"}},
+                             {"whydra": {**pin, "extensions": {"rai.pyd": "different"}}}):
+                manifest.write_text(json.dumps({"identity": identity}))
+                with self.assertRaisesRegex(ValueError, "same Whydra build"):
+                    check_retry_build(out, pin)
+            manifest.write_text(json.dumps({"identity": {"whydra": pin}}))
+            check_retry_build(out, pin)
+
     def test_initial_timeout_only_skips_its_own_followup_seeds(self):
         first = task(10)
         finished = {(*group(first), 0): {"status": "timeout", "source": "initial-10-r0"}}

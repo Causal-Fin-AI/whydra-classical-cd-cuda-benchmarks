@@ -38,8 +38,8 @@ SOURCES = (
            "8932128f9155a799584cbf5709a716b81766e0ed",
            "82999615b15b4a147b7f94d33edc2094f0904177a480d1973226538112046fec", 244931, "github-api"),
     Source("whydra-source.tar.gz", "whydra", "sb-ai-lab/Whydra",
-           "23e8ca00eb285bac531d515103ef453ba7ef9ce8",
-           "04b8e81a59a92ee065fd9778361b0408bb057047b37b62e433f20db631d4ea7b", 1112114, "codeload"),
+           "3aa91f720f9731fcc0d9c001309c34d2c63ec9c7",
+           "252bcfa2b0529d4910d10b24186c9ffe78f4de22adb09735e400bc659858c7f6", 1116357, "codeload"),
     Source("metrics-v0.3.0.tar.gz", "metrics-source", "Causal-Fin-AI/whydra-benchmark-metrics",
            "33b0cedae10ad0df168f867ac66d68d7a4f25108",
            "d835602f2a818e1e6667c47fc6ce7c5542721b2aa59cbd592157199fb301f65c", 48289, "github-api"),
@@ -48,6 +48,37 @@ SOURCES = (
            "e000cf00cd6bdaf2be21529fd01f5c665b27e41a3708f9c1d4f873dc5e88acda", 89051205, "release"),
 )
 MANIFEST_SHA = "046906f5650d63ebf4e01aca44e0667be083b422db7aff7426a3ea16745ff565"
+
+
+# SHA-256 of the sorted JSON path-to-SHA-256 map under the release's whydra/ directory.
+WHYDRA_SOURCE_HASH = "18b158c9735cd313334921339297c20ddd5a238c940a80a895c8b13f058a9e3a"
+
+
+def whydra_identity(root):
+    """Check the staged source before building or resuming a Whydra study."""
+    pin = next(s for s in SOURCES if s.target == "whydra")
+    receipt = json.loads((root / "input-provenance.json").read_text(encoding="utf-8"))
+    version = (root / "whydra/whydra/VERSION").read_text(encoding="ascii").strip()
+    if version != "0.2.1" or [s for s in receipt["sources"] if s["target"] == "whydra"] != [vars(pin)]:
+        raise ValueError("Whydra pin mismatch. Stage fresh inputs for 0.2.1 in a new study directory.")
+    package = root / "whydra/whydra"
+    files = {p.relative_to(package).as_posix(): checksum(p) for p in package.rglob("*")
+             if p.suffix in (".py", ".cu", ".cuh", ".cpp", ".hpp", ".h")}
+    if hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest() != WHYDRA_SOURCE_HASH:
+        raise ValueError("Whydra sources differ from the pinned release")
+    return {"version": version, "revision": pin.revision, "sha256": pin.sha256}
+
+
+def whydra_run_identity(root):
+    pin = whydra_identity(root)
+    binary_dir = root / "whydra/whydra/algorithms/graph_core"
+    binaries = {p.name: checksum(p) for p in binary_dir.iterdir() if p.suffix in (".pyd", ".so")}
+    receipt = root / "setup-receipts/whydra-build.json"
+    if receipt.exists() or os.name == "nt":
+        build = json.loads(receipt.read_text(encoding="utf-8"))
+        if build.get("whydra") != pin or build.get("extensions") != binaries:
+            raise ValueError("Whydra binaries differ from the pinned build. Rebuild in a fresh directory.")
+    return {**pin, "extensions": binaries}
 
 
 def checksum(path):

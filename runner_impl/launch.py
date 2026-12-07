@@ -308,6 +308,8 @@ def main():
     run = root / "results"
     with locked(run / "launcher.lock"):
         tasks = plan(root)
+        sys.path.insert(0, str(HERE.parent / "setup"))
+        from stage_inputs import whydra_run_identity
         inputs = root / "datasets/manifest.json"
         cases = {case["id"]: case for case in read(inputs)["cases"]}
         hardware = {"cpu": platform.processor(), "os": platform.platform(),
@@ -317,7 +319,7 @@ def main():
             found = subprocess.run([smi, "--query-gpu=name,uuid,driver_version,memory.total",
                                     "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=15)
             hardware["gpus"] = found.stdout.strip().splitlines()
-        identity = {"dataset_manifest_sha256": MANIFEST_SHA, "source": "classical 8932128f9155a799584cbf5709a716b81766e0ed",
+        identity = {"whydra": whydra_run_identity(root), "dataset_manifest_sha256": MANIFEST_SHA, "source": "classical 8932128f9155a799584cbf5709a716b81766e0ed",
                     "runtime": "native isolated processes", "hardware": hardware,
                     "isolation": "one logical CPU if supported, threadpools=1, 0.5s process sampling, 12 GiB sampled RSS cap"}
         if not (run / "manifest.json").exists():
@@ -326,6 +328,7 @@ def main():
             atomic_json(run / "manifest.json", {"identity": identity, "tasks": tasks})
         elif (read(run / "manifest.json")["tasks"] != tasks or
               file_hash(run / "dataset-manifest.json") != MANIFEST_SHA or
+              read(run / "manifest.json")["identity"].get("whydra") != identity["whydra"] or
               read(run / "manifest.json")["identity"]["hardware"] != hardware):
             raise RuntimeError("Run identity, frozen data, plan or hardware changed; use a fresh results directory.")
         cpu = psutil.Process().cpu_affinity()[0] if hasattr(psutil.Process, "cpu_affinity") else None

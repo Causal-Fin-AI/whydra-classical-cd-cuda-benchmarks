@@ -4,27 +4,31 @@ This repository runs PC-stable, FCI-stable and experimental RAI on the **six mix
 
 | Comparison | Algorithms and output | Work measured |
 | --- | --- | --- |
-| Whydra v0.2.0 CUDA | PC and RAI return CPDAGs. FCI returns a PAG. | One complete search, including data copy, model construction and CUDA synchronization. The worker verifies CUDA search counters. |
+| Whydra v0.2.1 CUDA | PC and RAI return CPDAGs. FCI returns a PAG. | One complete search, including data copy, model construction and CUDA synchronization. The worker verifies CUDA search counters. |
 | Andrey 0.14.0 CUDA | PC and FCI return full graphs. | Correlation runs on the GPU. Fisher–Z conditional-independence tests run on the CPU. The worker verifies the CUDA correlation dispatch. |
 | Whydra CUDA and cuPC-S | Two PC-stable undirected skeletons per pair. | From loaded observations to the host skeleton. cuPC-S supports conditioning through order 14. The paired table reports timings, adjacency scores and edge agreement. |
 
-Full-graph fits use Fisher–Z at α = 0.05, unrestricted conditioning depth, single-threaded BLAS and a fresh process. Whydra initializes CUDA and loads kernels before its fit timer. The end-to-end clock includes process startup. The Lotus CPU study used Linux containers, Whydra 0.1.0 and several worker counts. Its fastest CPU setting can vary by algorithm and size. [Lotus environment and CPU results](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/issues/7#issuecomment-7257306550) · [Whydra CUDA source](https://github.com/sb-ai-lab/Whydra/tree/23e8ca00eb285bac531d515103ef453ba7ef9ce8) · [cuPC-S source](baseline_impl/cupc/README.md)
+Full-graph fits use Fisher–Z at α = 0.05, unrestricted conditioning depth, single-threaded BLAS and a fresh process. Whydra initializes CUDA and loads kernels before its fit timer. The end-to-end clock includes process startup. The Lotus CPU study used Linux containers, Whydra 0.1.0 and several worker counts. Its fastest CPU setting can vary by algorithm and size. [Lotus environment and CPU results](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/issues/7#issuecomment-7257306550) · [Whydra CUDA source](https://github.com/sb-ai-lab/Whydra/tree/3aa91f720f9731fcc0d9c001309c34d2c63ec9c7) · [cuPC-S source](baseline_impl/cupc/README.md)
 
 ## Stage the paper inputs
+
+New builds use Whydra 0.2.1. The archived December 2 and 3 runs used 0.2.0.
+Start with a fresh worker directory, source cache and output directory for 0.2.1.
+Keep the frozen paper dataset bundle unchanged. Do not resume a 0.2.0 sweep with the new binaries.
 
 The 10-, 50-, 100- and 500-node cases come from the frozen reviewer release. The 150- and 250-node cases were reconstructed using the original pinned generator and SCMGen recipe. Both reconstructions were generated twice, with matching observation, CPDAG and PAG hashes. The CUDA input manifest pins these exact files. [Lotus input provenance](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/issues/7#issuecomment-7345041883) · [Original mixed-graph release](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/releases/tag/demo-cpu-review-v1) · [Six-size input manifest](setup/paper-input-manifest.json)
 
 On a workstation with Python 3.11+ and GitHub CLI access to the private study repositories, run these commands from this checkout. The first bundle contains the pinned discovery and scoring sources and the layered pilot data required by setup. The second contains the paper inputs. [CUDA input release and checksum](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/releases/tag/mixed-paper-inputs-v1)
 
 ```sh
-python setup/stage_inputs.py bundle --output inputs.zip --cache download-cache
+python setup/stage_inputs.py bundle --output inputs-v021.zip --cache download-cache-v021
 gh release download mixed-paper-inputs-v1 --repo Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks --pattern mixed-paper-inputs.zip
 ```
 
 Copy the checkout and both ZIPs to the worker. From the worker's checkout root, install the bundles. Installation verifies every dataset and truth file, including the CSV twins rebuilt from float64 observations. The same paper bundle works offline. The staging CLI also supports generation from the original archives. [Staging and replay commands](setup/stage_paper_inputs.py)
 
 ```powershell
-python setup/stage_inputs.py install --bundle inputs.zip --root .
+python setup/stage_inputs.py install --bundle inputs-v021.zip --root .
 python setup/stage_paper_inputs.py install --bundle mixed-paper-inputs.zip --output mixed-paper-inputs
 ```
 
@@ -55,8 +59,8 @@ On Eighonet the paired coordinator checks device utilization before each full-gr
 On the prepared Windows worker, run the paired coordinator in a new output directory. Running the same command again resumes the existing study.
 
 ```powershell
-.\venvs\whydra\Scripts\python.exe -u matched_timing.py --root . --data mixed-paper-inputs --output matched-sweep --cpu 2
-python paired_tables.py --study matched-sweep --output matched-sweep/tables.md
+.\venvs\whydra\Scripts\python.exe -u matched_timing.py --root . --data mixed-paper-inputs --output matched-sweep-v021 --cpu 2
+python paired_tables.py --study matched-sweep-v021 --output matched-sweep-v021/tables.md
 ```
 
 The output contains the coordinator status and separate `cold/` and `warm/` trees with the per-fit receipts, returned graphs, scores, policy decisions and paired skeleton results. To render a table while work is in progress, pass `--interim` to the table command. [Paired study coordinator](matched_timing.py) · [Paired table renderer](paired_tables.py)

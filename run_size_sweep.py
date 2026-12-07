@@ -21,6 +21,8 @@ import time
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "runner_impl"))
+sys.path.insert(0, str(HERE / "setup"))
+from stage_inputs import whydra_run_identity
 from portable import benchmark_path, executable, locked, read
 
 PAIRS = {"whydra-cuda": ("PC", "FCI", "RAI"), "andrey-cuda": ("PC", "FCI")}
@@ -116,13 +118,15 @@ def device_identity():
     return hardware
 
 
-def phase_manifest(run, data, tasks, hardware):
+def phase_manifest(run, data, tasks, hardware, whydra=None):
     from common import atomic_json, file_hash
     run.mkdir(parents=True, exist_ok=True)
     source = data / "manifest.json"
     identity = {"hardware": hardware, "source": "mixed CUDA sweep / classical runner 8932128f9155a799584cbf5709a716b81766e0ed",
                 "runtime": "native isolated processes", "dataset_manifest_sha256": file_hash(source),
                 "isolation": "one logical CPU on Windows/Linux, one thread per BLAS pool, sampled process-tree RSS limit"}
+    if whydra is not None:
+        identity["whydra"] = whydra
     manifest = {"identity": identity, "tasks": tasks}
     if (run / "manifest.json").exists():
         if read(run / "manifest.json") != manifest or file_hash(run / "dataset-manifest.json") != identity["dataset_manifest_sha256"]:
@@ -152,6 +156,12 @@ def study_environment(root):
     return env
 
 
+def check_retry_build(destination, pin):
+    initial = destination / PHASES["initial"][0] / "manifest.json"
+    if not initial.is_file() or read(initial)["identity"].get("whydra") != pin:
+        raise ValueError("Retries require initial records from the same Whydra build.")
+
+
 def run_phase(args, phase, tasks, cases, root, data, destination, config, hardware):
     import psutil
     from common import atomic_json
@@ -159,7 +169,10 @@ def run_phase(args, phase, tasks, cases, root, data, destination, config, hardwa
 
     label, metric_dir, _ = PHASES[phase]
     run = destination / label
-    phase_manifest(run, data, tasks, hardware)
+    pin = whydra_run_identity(root) if any(t["library"].startswith("whydra-") for t in tasks) else None
+    if phase == "retry" and pin is not None:
+        check_retry_build(destination, pin)
+    phase_manifest(run, data, tasks, hardware, pin)
     slots = [t for t in tasks if selected(t, args)]
     if not slots:
         raise ValueError("No matching datasets and algorithms")

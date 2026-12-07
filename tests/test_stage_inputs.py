@@ -1,4 +1,6 @@
+import hashlib
 import io
+import json
 from pathlib import Path
 import sys
 import tarfile
@@ -12,6 +14,47 @@ import stage_inputs as stage
 
 
 class StageInputTests(unittest.TestCase):
+    def test_whydra_release_and_archive_must_both_match(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            version = root / "whydra/whydra/VERSION"
+            version.parent.mkdir(parents=True)
+            version.write_text("0.2.1")
+            receipt = root / "input-provenance.json"
+            sources = [vars(s).copy() for s in stage.SOURCES]
+            receipt.write_text(json.dumps({"sources": sources}))
+            empty = hashlib.sha256(b"{}").hexdigest()
+            with patch.object(stage, "WHYDRA_SOURCE_HASH", empty):
+                self.assertEqual(stage.whydra_identity(root)["version"], "0.2.1")
+                (version.parent / "wrappers.py").write_text("# edited")
+                with self.assertRaisesRegex(ValueError, "sources differ"):
+                    stage.whydra_identity(root)
+            version.write_text("0.2.0")
+            with self.assertRaises(ValueError):
+                stage.whydra_identity(root)
+            version.write_text("0.2.1")
+            next(s for s in sources if s["target"] == "whydra")["revision"] = "old"
+            receipt.write_text(json.dumps({"sources": sources}))
+            with self.assertRaises(ValueError):
+                stage.whydra_identity(root)
+
+    def test_cuda_binary_must_match_setup_receipt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            binary = root / "whydra/whydra/algorithms/graph_core/rai.pyd"
+            binary.parent.mkdir(parents=True)
+            binary.write_bytes(b"original")
+            receipt = root / "setup-receipts/whydra-build.json"
+            receipt.parent.mkdir()
+            pin = {"version": "0.2.1"}
+            extensions = {binary.name: stage.checksum(binary)}
+            receipt.write_text(json.dumps({"whydra": pin, "extensions": extensions}))
+            with patch.object(stage, "whydra_identity", return_value=pin):
+                self.assertEqual(stage.whydra_run_identity(root)["extensions"], extensions)
+                binary.write_bytes(b"changed")
+                with self.assertRaisesRegex(ValueError, "binaries differ"):
+                    stage.whydra_run_identity(root)
+
     def test_windows_unsafe_archive_members_are_rejected(self):
         for name in ("root/../escape", "/absolute", "root/C:relative", "root/NUL.txt",
                      "root/ends-in-dot.", "root/a\\b", "root/.git/config"):

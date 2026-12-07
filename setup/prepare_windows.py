@@ -21,7 +21,7 @@ import tempfile
 from urllib.request import urlopen
 import zipfile
 
-from stage_inputs import checksum, verify_datasets
+from stage_inputs import checksum, verify_datasets, whydra_identity
 
 
 NVIDIA = "https://developer.download.nvidia.com/compute/cuda/redist/"
@@ -192,17 +192,22 @@ def whydra(root, python, cuda_env, receipts):
     env = dict(cuda_env)
     env["PATH"] = str(python.parent) + os.pathsep + env["PATH"]
     source = root / "whydra"
+    pin = whydra_identity(root)
     # The runner imports the pinned checkout via PYTHONPATH. Build both CPU and
     # CUDA extensions in that checkout, exactly as on the Eighonet worker.
     subprocess.run([python, "setup.py", "build_ext", "--inplace"], cwd=source, env=env, check=True)
-    probe = ("import json,torch; from whydra.algorithms.graph_core import _cuda,_whydra_rai_host,_fisher_native; "
+    probe = ("import json,torch,whydra; from whydra.algorithms.graph_core import _cuda,_whydra_rai_host,_fisher_native; "
              "_cuda.preload(); print(json.dumps(dict(torch=str(torch.__version__), "
+             "version=whydra.__version__, loaded=whydra.__file__, "
              "capability=torch.cuda.get_device_capability(), device=torch.cuda.get_device_name())))")
     info = json.loads(output([python, "-c", probe], cwd=source, env=env).splitlines()[-1])
+    if (info["version"].removesuffix("+source") != pin["version"] or
+            Path(info["loaded"]).resolve() != (source / "whydra/__init__.py").resolve()):
+        raise RuntimeError(f"Unexpected Whydra installation: {info['version']} at {info['loaded']}")
     built = {p.name: checksum(p) for p in (source / "whydra/algorithms/graph_core").glob("*.pyd")}
     if len(built) < 9:
         raise RuntimeError("Expected eight Whydra CUDA modules and the CPU native extension")
-    save(receipts / "whydra-build.json", dict(gpu=info, extensions=built,
+    save(receipts / "whydra-build.json", dict(gpu=info, whydra=pin, extensions=built,
          arch=env["TORCH_CUDA_ARCH_LIST"], cl=env["CL"], nvcc_flags=env["NVCC_PREPEND_FLAGS"],
          compiler=shutil.which("cl.exe", path=env["PATH"]), nvcc=output([Path(env["CUDA_HOME"]) / "bin/nvcc.exe", "--version"])))
 

@@ -33,6 +33,8 @@ __pycache__/
 /setup-cache/
 /setup-receipts/
 /download-cache/
+/download-cache-v021/
+/matched-sweep-v021/
 /.prepare_windows.lock
 /whydra-inputs.zip
 /snapshots/
