@@ -1,5 +1,15 @@
 # Whydra CUDA benchmarks for classical causal discovery
 
+## ICDE demo benchmark results
+
+Start with the CUDA release for the paper's Tables II and III. The reproduction package contains the rendered tables, per-fit CSV, GPU timing plot, and scripts to regenerate the tables. The release lists the hardware and software setup, the frozen inputs, the run archives and their SHA-256 checksums. [CUDA benchmark release](https://github.com/Causal-Fin-AI/whydra-classical-cd-cuda-benchmarks/releases/tag/cuda-benchmark-evidence-20261208) · [Download the reproduction package](https://github.com/Causal-Fin-AI/whydra-classical-cd-cuda-benchmarks/releases/download/cuda-benchmark-evidence-20261208/whydra-icde-benchmark-reproduction.zip) · [CPU benchmark release](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/releases/tag/riki-rai-v021-tables-2-4-2026-12-08)
+
+The `studies/` directory records the earlier CUDA protocols and their results. [Initial mixed-graph sweep](studies/2026-12-02-mixed-rtx5090/results.md) · [Paired cold and warmed study](studies/2026-12-03-paired-rtx5090/results.md) · [Independent review](studies/2026-12-03-paired-rtx5090/review/README.md)
+
+Keep study summaries and input manifests in version control. Publish large run bundles, logs and datasets as release assets with checksums.
+
+## Benchmark protocols
+
 This repository runs PC-stable, FCI-stable and experimental RAI on the **six mixed SCMGen graphs used for the Lotus paper tables**. The CUDA study measures one NVIDIA RTX 5090 on native Windows, with one host CPU worker per fit. Each graph has 10, 50, 100, 150, 250 or 500 variables and 10,000 observations. The graph seed is always 0. Fit seeds 0–4 repeat discovery on the same observations. [Original paper tables and selection rules](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/issues/7#issuecomment-7257306550)
 
 | Comparison | Algorithms and output | Work measured |
