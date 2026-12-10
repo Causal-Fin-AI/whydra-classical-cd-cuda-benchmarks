@@ -1,6 +1,9 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
 .venv/
 .env
 /inputs*.zip
@@ -44,3 +47,4 @@ __pycache__/
 /whydra-seed0-mixed-inputs.tar.gz
 /supplemental/
 /paper-sweep/
+/matched-sweep/

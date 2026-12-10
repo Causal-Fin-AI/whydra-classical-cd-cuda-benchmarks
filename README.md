@@ -1,5 +1,25 @@
 # Whydra CUDA benchmarks for classical causal discovery
 
+## ICDE demo benchmark results
+
+Start with the CUDA release for the paper's Tables II and III. The reproduction package contains the rendered tables, per-fit CSV, GPU timing plot, and scripts to regenerate the tables. The release lists the hardware and software setup, the frozen inputs, the run archives and their SHA-256 checksums. [CUDA benchmark release](https://github.com/Causal-Fin-AI/whydra-classical-cd-cuda-benchmarks/releases/tag/cuda-benchmark-evidence-20261208) · [Download the reproduction package](https://github.com/Causal-Fin-AI/whydra-classical-cd-cuda-benchmarks/releases/download/cuda-benchmark-evidence-20261208/whydra-icde-benchmark-reproduction.zip) · [CPU benchmark release](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/releases/tag/riki-rai-v021-tables-2-4-2026-12-08)
+
+The `studies/` directory records the earlier CUDA protocols and their results. [Initial mixed-graph sweep](studies/2026-12-02-mixed-rtx5090/results.md) · [Paired cold and warmed study](studies/2026-12-03-paired-rtx5090/results.md) · [Independent review](studies/2026-12-03-paired-rtx5090/review/README.md)
+
+Keep study summaries and input manifests in version control. Publish large run bundles, logs and datasets as release assets with checksums.
+
+### ICDE demo input data
+
+The benchmark uses six synthetic directed acyclic graphs (DAGs), one each at 10, 50, 100, 150, 250 and 500 nodes. Each DAG combines five regions generated with Erdős–Rényi, scale-free, block, layered and copying graph models. The recipe adds causal motifs and limits node degree. SCMGen 0.10.0 samples 10,000 rows from each fully observed graph. Each variable is a weighted sum of its parents plus Gaussian noise. Graph generation uses seed 0. Each benchmark setting schedules five fits with seeds 0–4 on the same saved observations.
+
+The paired CUDA archive contains the inputs used for the GPU runs. Inside `historical-cuda-and-cupc-checkpoint.zip`, open `original/mixed-paper-inputs/`. Its `manifest.json` identifies all six datasets and their file checksums. The individual datasets are under `cases/scaling_mixed_n<N>_seed0/`, where `<N>` is the number of nodes. [Download the paired CUDA archive](https://github.com/Causal-Fin-AI/whydra-classical-cd-cuda-benchmarks/releases/download/cuda-benchmark-evidence-20261208/historical-cuda-and-cupc-checkpoint.zip)
+
+In each case folder, `data.npy` and `data.csv` are the observations, `column-order.npy` records their variable order, and `adjacency.npy` is the generating DAG. The `truth_cpdag.json` and `truth_pag.json` files contain the reference graphs. The generator settings and serialized model are in `recipe.json` and `scm.json`.
+
+The CPU and CUDA inputs have identical generating graphs and column order at all six sizes. At 150 and 250 nodes, the saved observation matrices differ by at most 1.1 × 10⁻¹⁴. Use the files from the corresponding release to reproduce each run. [CPU results release](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/releases/tag/riki-rai-v021-tables-2-4-2026-12-08) · [Input provenance](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/issues/7#issuecomment-7345041883)
+
+## Benchmark protocols
+
 This repository runs PC-stable, FCI-stable and experimental RAI on the **six mixed SCMGen graphs used for the Lotus paper tables**. The CUDA study measures one NVIDIA RTX 5090 on native Windows, with one host CPU worker per fit. Each graph has 10, 50, 100, 150, 250 or 500 variables and 10,000 observations. The graph seed is always 0. Fit seeds 0–4 repeat discovery on the same observations. [Original paper tables and selection rules](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/issues/7#issuecomment-7257306550)
 
 | Comparison | Algorithms and output | Work measured |
@@ -12,7 +32,7 @@ Full-graph fits use Fisher–Z at α = 0.05, unrestricted conditioning depth, si
 
 ## Stage the paper inputs
 
-The 10-, 50-, 100- and 500-node cases come from the frozen reviewer release. The 150- and 250-node cases were reconstructed using the original pinned generator and SCMGen recipe. Both reconstructions were generated twice, with matching observation, CPDAG and PAG hashes. The CUDA input manifest pins these exact files. [Lotus input provenance](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/issues/7#issuecomment-7345041883) · [Original mixed-graph release](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/releases/tag/demo-cpu-review-v1) · [Six-size input manifest](setup/paper-input-manifest.json)
+The [six-size input manifest](setup/paper-input-manifest.json) pins the files described in [ICDE demo input data](#icde-demo-input-data).
 
 On a workstation with Python 3.11+ and GitHub CLI access to the private study repositories, run these commands from this checkout. The first bundle contains the pinned discovery and scoring sources and the layered pilot data required by setup. The second contains the paper inputs. [CUDA input release and checksum](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/releases/tag/mixed-paper-inputs-v1)
 
