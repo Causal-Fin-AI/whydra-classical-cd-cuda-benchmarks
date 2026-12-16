@@ -1,8 +1,8 @@
 # Whydra CUDA benchmarks for classical causal discovery
 
-## ICDE demo results
+## Benchmark results
 
-[Download the ICDE reproduction package](https://github.com/Causal-Fin-AI/whydra-classical-cd-cuda-benchmarks/releases/download/cuda-benchmark-evidence-20261208/whydra-icde-benchmark-reproduction.zip), extract it and open `tables/generated/paper-tables.html` for **Table II (runtime)** and **Table III (peak memory)**. The package covers both CPU and GPU.
+[Download the benchmark reproduction package](https://github.com/Causal-Fin-AI/whydra-classical-cd-cuda-benchmarks/releases/download/cuda-benchmark-evidence-20261208/whydra-benchmark-reproduction.zip), extract it and open `tables/generated/paper-tables.html` for **Table II (runtime)** and **Table III (peak memory)**. The package covers both CPU and GPU.
 
 From the extracted directory, rebuild both tables offline with Python 3.9+ (`python3` on some systems).
 
@@ -25,7 +25,7 @@ The GPU runs used one NVIDIA GeForce RTX 5090 on Windows build 26300, 64-bit Pyt
 
 Gray entries flag a directed cycle in at least one fit. We treat the 250-node GPU RAI setting as TMO.
 
-### ICDE demo input data
+### Benchmark input data
 
 The paired CUDA archive contains the inputs used for the GPU runs. Inside `historical-cuda-and-cupc-checkpoint.zip`, open `original/mixed-paper-inputs/`. Its `manifest.json` identifies all six datasets and their file checksums. The individual datasets are under `cases/scaling_mixed_n<N>_seed0/`, where `<N>` is the number of nodes. [Download the paired CUDA archive](https://github.com/Causal-Fin-AI/whydra-classical-cd-cuda-benchmarks/releases/download/cuda-benchmark-evidence-20261208/historical-cuda-and-cupc-checkpoint.zip)
 
@@ -51,7 +51,7 @@ Continue at **step 2** of **Rerun the fits on a Windows GPU worker** in the pack
 
 ## Optional launches
 
-The examples below produce separate reports. For the paper’s Tables II and III, use the [ICDE reproduction package](#icde-demo-results).
+The examples below produce separate reports. For the paper’s Tables II and III, use the [benchmark reproduction package](#benchmark-results).
 
 <details>
 <summary>Stage inputs and run the initial sweep or compare cold and warmed fits</summary>
@@ -62,7 +62,7 @@ The examples below produce separate reports. For the paper’s Tables II and III
 
 ### Stage inputs for the optional sweeps
 
-The [six-size input manifest](setup/paper-input-manifest.json) pins the files described in [ICDE demo input data](#icde-demo-input-data).
+The [six-size input manifest](setup/paper-input-manifest.json) pins the files described in [Benchmark input data](#benchmark-input-data).
 
 On a workstation with Python 3.11+ and GitHub CLI access to the private study repositories, run these commands from this checkout. The first bundle contains the pinned discovery and scoring sources and the layered pilot data required by setup. The second contains the paper inputs. [CUDA input release and checksum](https://github.com/Causal-Fin-AI/whydra-classical-ci-cuda-benchmarks/releases/tag/mixed-paper-inputs-v1)
 
