@@ -109,4 +109,4 @@ The layered queue writes `queue-status.json`, `results/progress.json`, the full-
 
 ## License
 
-Original benchmark code and documentation are licensed under [Apache 2.0](LICENSE). The bundled [cuPC-S source](baseline_impl/cupc/README.md) retains its [GPLv3 license](baseline_impl/cupc/LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md).
+Original benchmark code and documentation are licensed under [Apache 2.0](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md).
