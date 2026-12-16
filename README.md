@@ -105,7 +105,7 @@ python snapshot_report.py .
 
 The driver runs the seed-0 pilot first, then the five paired skeleton comparisons and the remaining full-graph fits. It refreshes the full metrics before the long pcalg FCI phase and after the last fit. Calling the driver again resumes the same run. After an environment repair, use `run_study.py --retry-libraries tetrad --retry-skeletons` to replay the named reference's failures and incomplete skeleton pairs. Previous attempts are archived in the run directory.
 
-The layered queue writes `queue-status.json`, `results/progress.json`, the full-graph receipts under `results/settings/`, skeleton comparisons under `results/skeleton/` and scores under `metrics/`. The Eighonet layered seed-0 causal-learn FCI fit reproduced the reference value of **163 ancestry errors**. [Frozen layered dataset release](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/releases/tag/classical-cpu-2026-11)
+The layered queue writes `queue-status.json`, `results/progress.json`, the full-graph receipts under `results/settings/`, skeleton comparisons under `results/skeleton/` and scores under `metrics/`. The layered seed-0 causal-learn FCI fit reproduced the reference value of **163 ancestry errors**. [Frozen layered dataset release](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/releases/tag/classical-cpu-2026-11)
 
 ## License
 
